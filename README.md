@@ -37,8 +37,8 @@ A **generic, reusable, completely configurable Agentic SDLC toolkit for Salesfor
 | **Zero Docker / Zero `npm install`** | Both MCP servers use **pure Node.js built-ins** (`node:readline`, `node:http`, `node:https`, `node:child_process`, `node:fs`, `node:path`, `node:url`). Instant startup, works behind corporate proxies. |
 | **Generic & Reusable** | Zero hardcoded org aliases, URLs, project keys, user names, or branch names in runtime code. Drop the kit into any Salesforce repo and customize one JSON file (or run the setup wizard). |
 | **Brownfield + Greenfield** | Dedicated presets, instructions, and skills for both existing legacy orgs (reuse-first, drift checks, minimal blast radius) and brand-new orgs (clean layering, naming, Permission Set-first baseline). |
-| **Per-User Credentials & SSO-Safe** | Supports VS Code OS Keychain prompts (`${input:...}`), git-ignored `.env`, OS env vars, Git Credential Manager (GCM) browser SSO, SSO-authorized PATs, OAuth Bearer tokens, and automatic SSO redirect detection. |
-| **Human-in-the-Loop** | Strictly pauses at **4 mandatory approval gates** before pulling/branching, coding, or creating Pull Requests. Never auto-approves on behalf of the developer. |
+| **Per-User Credentials & SSO-Safe** | Supports VS Code OS Keychain prompts (`${input:...}`), git-ignored `.env`, OS env vars, Git Credential Manager (GCM) browser SSO, SSO-authorized PATs, OAuth Bearer tokens, and automatic SSO redirect detection. Tokens are only ever sent to an **allow-list of hosts** (see [§7](#self-hosted-jira--git-allow-list-your-hosts) / `SDLC_ALLOWED_HOSTS`). |
+| **Human-in-the-Loop** | Strictly pauses at **4 mandatory approval gates** before pulling/branching, coding, or creating Pull Requests. Never auto-approves on behalf of the developer. The git MCP tools also **refuse to branch, commit, push or open a PR** until the matching approvals are recorded in the state file for the current branch (see [§14](#14-security-guardrails--non-negotiable-policies)). |
 | **Reuse Before New** | Scans repo (and org when connected) to reuse existing Apex, LWCs, Flows, Fields, Custom Metadata, Labels, and Permission Sets before creating anything new. |
 | **Security by Default** | Enforces `with sharing`/`inherited sharing`, `WITH USER_MODE`/CRUD/FLS, Permission Set-first access management, zero hardcoded secrets/IDs, protected branch & prod-org blocks, and pre-PR security review. |
 
@@ -108,10 +108,12 @@ flowchart TD
 | **14** | Agent | Verifies changes against Story, AC, org fit, diff scope, dry-run deploy, Apex tests/coverage, Code Analyzer, secret & security gate | `git_diff`, `scripts/Invoke-SFVerify.ps1`, `sf-security-audit-compliance` | Marks unavailable checks as `SKIPPED (reason)` — never fakes PASS |
 | **15** | Agent | Presents developer verification summary + AC traceability matrix + security verdict | [`templates/verification-summary.md`](./templates/verification-summary.md) | — |
 | **16** | **Developer** | **GATE 4 — Changes OK?** | — | **No** → Developer gives feedback; agent reworks (loops **12 → 13 → 14 → 15**). **Yes** → Proceed to PR. |
-| **17** | Agent | Stages explicit files (blocks secrets), commits, pushes feature branch, resolves promotion branch (auto-creates from `baseBranch` if missing), opens PR, posts PR link to JIRA | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Optional auto-transition (`jira.autoTransitionOnPr`) |
+| **17** | Agent | Stages explicit files (blocks secrets), commits, pushes feature branch, resolves promotion branch (auto-creates from `baseBranch` if missing), opens PR, posts PR link to JIRA. *The git tools verify Gates 1–4 are recorded for this branch first.* | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Optional auto-transition (`jira.autoTransitionOnPr`) |
 
 > [!NOTE]
 > **Pause & Resume State Persistence:** Progress is saved locally in `.sdlc/state/current-story.json` (git-ignored, configured by `workflow.stateFilePath`). You can close VS Code at any gate and resume the next day without losing context.
+>
+> **Gate approvals live in this file.** After you explicitly approve a gate in chat, the orchestrator records it under `approvedGates` (`openQuestionsResolved`, `pullConfirmed`, `planApproved`, `changesApproved`) while `git_create_feature_branch` itself records `featureBranch` (and resets `planApproved` / `changesApproved` so approvals never carry over to a new branch). `git_create_feature_branch` needs Gates 1–2, `git_stage_and_commit` additionally needs Gate 3, and `git_push_branch` / `git_create_pull_request` need all four **and** `featureBranch` must equal the branch being committed/pushed. A rejected plan or rework request must reset the relevant flag to `false`. Schema: [`sf-sdlc-workflow`](./.github/skills/sf-sdlc-workflow/SKILL.md).
 
 > [!IMPORTANT]
 > **Skipped Verification Checks Are Explicit:** If no Salesforce sandbox is connected or `sf code-analyzer` isn't installed yet, the agent reports `SKIPPED (reason)` in Step 15 rather than falsely reporting `PASS`.
@@ -123,7 +125,7 @@ flowchart TD
 Only your story's **delta** (explicit changed/added files and commits) is committed and pushed to your feature branch:
 
 1. **Clean branch base:** `git_create_feature_branch` refuses to run on a dirty working tree, fetches the latest `git.baseBranch` (e.g., `master`/`main`), pulls `--ff-only`, and branches strictly from there — **never** carrying unrelated commits from another developer's branch pulled during Step 5.
-2. **Explicit file staging only:** `git_stage_and_commit` (with `git.autoStageAll: false`) **never** runs `git add -A` or `git add .`. It requires an explicit array of file paths, rejects any path matching `git.blockedStagePatterns`, and blocks direct commits to `git.protectedBranches`.
+2. **Explicit file staging only:** `git_stage_and_commit` **never** runs `git add -A` or `git add .` (`git.autoStageAll` is an agent-level policy flag; the tool itself always requires a file list). It requires an explicit array of repo-relative file paths, rejects globs (`*`, `?`, `[`), pathspec magic (`:`), absolute paths, `..` traversal and `.git/` internals, runs `git --literal-pathspecs add` so nothing is expanded, rejects any path matching the built-in secret baseline plus `git.blockedStagePatterns`, and blocks direct commits to protected branches.
 3. **Clean PR diff:** When `git.autoCreatePromotionBranch` is `true` and the promotion target branch does not yet exist on remote, it is created directly from `baseBranch` — so the PR diff shows strictly your story's delta.
 4. **Diff review before PR:** Step 14 inspects `git_diff` against `baseBranch` to flag any stray/unrelated files before you approve Gate 4.
 
@@ -174,6 +176,8 @@ my-salesforce-project/
 │
 ├── .github/
 │   ├── copilot-instructions.md             # Always-on global SDLC, flowchart & security rules
+│   ├── CODEOWNERS                          # Review ownership for config, MCP servers, scripts & agents (set your team!)
+│   ├── workflows/ci.yml                    # CI: syntax check, unit tests, config/secret validation
 │   ├── agents/                             # 6 custom Copilot agents (*.agent.md)
 │   ├── instructions/                       # 5 path-scoped rules (*.instructions.md via applyTo)
 │   ├── prompts/                            # 10 slash-command workflows (*.prompt.md)
@@ -181,16 +185,21 @@ my-salesforce-project/
 │
 ├── mcp-servers/                            # Zero-dependency Node.js stdio MCP servers (NO Docker)
 │   ├── shared/
-│   │   ├── mcp-server.js                   # JSON-RPC 2.0 stdio runtime + secret redaction
-│   │   ├── config-loader.js                # Loads sdlc.config.json + optional .env
-│   │   └── http-client.js                  # Built-in HTTP/HTTPS client + SSO redirect detection
+│   │   ├── mcp-server.js                   # JSON-RPC 2.0 stdio runtime + secret redaction + audit log + tool annotations
+│   │   ├── config-loader.js                # Loads sdlc.config.json + optional .env (project root only)
+│   │   ├── http-client.js                  # Built-in HTTP/HTTPS client: host allow-list, safe redirects, size cap, SSO redirect detection
+│   │   ├── net-policy.js                   # Outbound host allow-list (defaults + SDLC_ALLOWED_HOSTS)
+│   │   └── gates.js                        # Workflow gate enforcement from the state file
 │   ├── jira-mcp/
-│   │   ├── index.js                        # 10 generic Jira tools (Cloud v3 + Server/DC v2)
+│   │   ├── index.js                        # 10 generic Jira tools (Cloud v3 + Server/DC v2), project-scoped
 │   │   └── adf.js                          # Atlassian Document Format <-> Markdown/text + AC parser
 │   └── git-mcp/
 │       ├── index.js                        # 13 generic Git CLI + PR/MR API tools
+│       ├── safety.js                       # Ref-name validation, staging path validation, secret/protected-branch baselines
 │       ├── providers.js                    # GitHub, GitLab, Bitbucket Cloud/Server, AzDO, Generic
 │       └── branch-template.js              # Dynamic base/feature/promotion template resolver
+│
+├── tests/                                  # Zero-dependency unit tests (node --test tests/*.test.js)
 │
 ├── config/
 │   ├── project-scratch-def.json            # Your existing scratch org def (if any)
@@ -224,6 +233,7 @@ my-salesforce-project/
 ├── sdlc.config.json                        # SINGLE SOURCE OF TRUTH (shared in Git)
 ├── sdlc.config.schema.json                 # JSON Schema for VS Code IntelliSense & validation
 ├── .env.example                            # Template for optional local .env (NO real secrets)
+├── .gitattributes                          # Normalizes line endings (LF) so Windows checkouts stay clean
 ├── .gitignore                              # Blocks .env, .sdlc/, keys, certs, .sf/, .sfdx/, logs
 ├── SETUP-GUIDE-EASY.txt                    # Plain-English setup guide for developers
 └── README.md                               # This complete master documentation
@@ -233,7 +243,7 @@ my-salesforce-project/
     ├── state/current-story.json            # Saved workflow pause/resume state
     ├── reports/                            # Saved reuse catalogs & Code Analyzer reports
     ├── cache/                              # Temporary data exports
-    └── logs/                               # Downloaded Apex debug logs
+    └── logs/                               # audit.jsonl (every MCP tool call) + downloaded Apex debug logs
 ```
 
 > [!WARNING]
@@ -250,7 +260,7 @@ Install these on each developer's workstation (must be available on `PATH`):
 | **VS Code** | Latest | Yes | IDE + native MCP & Copilot Agent support |
 | **GitHub Copilot & Copilot Chat** | Latest | Yes | Agent mode, custom agents, skills, prompts, instructions |
 | **Salesforce CLI (`sf`)** | v2+ | Yes | Org auth, retrieve/deploy dry-run, Apex tests, SOQL, Tooling API |
-| **Node.js** | 18+ (tested with v24.19.0) | Yes | Runs `jira-mcp` and `git-mcp` directly (zero `npm install`) |
+| **Node.js** | 18+ (20+ to run the unit tests / CI; tested with v22 and v24) | Yes | Runs `jira-mcp` and `git-mcp` directly (zero `npm install`) |
 | **Git CLI** | 2.30+ | Yes | Local git operations + Git Credential Manager (GCM) SSO |
 | **PowerShell 7 (`pwsh`)** | 7.0+ | Yes | Runs `scripts/*.ps1` (`#Requires -Version 7.0`) |
 | **Python** | 3.11–3.15+ | Optional | Runs `scripts/validate_config.py` |
@@ -273,7 +283,8 @@ Recommended VS Code extensions (auto-suggested via [`.vscode/extensions.json`](.
 
 ### Step 1: Add the Kit to Your Workspace
 - **Standalone:** Open `<path-to>\Agentic SDLC` (the folder where you extracted/cloned this kit) in VS Code.
-- **Existing Salesforce Repo (recommended):** Copy `.vscode/`, `.github/`, `mcp-servers/`, `config/presets/`, `templates/`, `scripts/`, `docs/`, `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `SETUP-GUIDE-EASY.txt`, and `README.md` into the repo root. Merge `.gitignore` rules into your existing `.gitignore` (and merge `.vscode/settings.json` / `extensions.json` if you already have them).
+- **Existing Salesforce Repo (recommended):** Copy `.vscode/`, `.github/`, `mcp-servers/`, `tests/`, `config/presets/`, `templates/`, `scripts/`, `docs/`, `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `.gitattributes`, `SETUP-GUIDE-EASY.txt`, and `README.md` into the repo root. Merge `.gitignore` rules into your existing `.gitignore` (and merge `.vscode/settings.json` / `extensions.json` if you already have them). If you already have `.github/CODEOWNERS` or `.github/workflows/`, **merge** the kit's entries/jobs instead of overwriting, and replace the placeholder owner in `CODEOWNERS` with your own team.
+- **Self-hosted Jira / Git?** Add your hosts to `SDLC_ALLOWED_HOSTS` in your git-ignored `.env` (see [§7](#self-hosted-jira--git-allow-list-your-hosts)); otherwise the tools refuse to send your tokens there.
 - Accept the **Install Recommended Extensions** popup in VS Code.
 
 ### Step 2: Configure `sdlc.config.json` (One-Time Per Project)
@@ -322,6 +333,7 @@ By default, `.vscode/mcp.json` prompts you securely in VS Code the first time th
 ```powershell
 pwsh -File scripts/Test-SDLCSetup.ps1
 python scripts/validate_config.py
+node --test tests/*.test.js
 ```
 Confirm `[PASS]` for runtimes, `sdlc.config.json`, 54 skills, 6 agents, 10 prompts, live MCP handshakes (`jira-mcp` and `git-mcp`), and secret hygiene.
 
@@ -373,6 +385,18 @@ Type `/sdlc-start` (or *"Start SDLC for JIRA ID CRM-5756756"*) and follow the 4 
 - **HTML SSO Redirect Detection:** If a corporate IdP returns `HTTP 200` with a `text/html` SSO login page instead of JSON, [`http-client.js`](./mcp-servers/shared/http-client.js) catches it and throws a clear `401` SSO hint instead of a confusing JSON parse error.
 - **GitHub `X-GitHub-SSO` Header:** On `403` SAML errors, `git-mcp` extracts and displays the exact `X-GitHub-SSO` authorization URL.
 
+### Self-Hosted Jira / Git: Allow-List Your Hosts
+To stop a tampered config or a malicious redirect from sending your tokens to the wrong server, both MCP servers only talk to an **allow-list of hosts**:
+
+- **Allowed by default:** `api.github.com`, `github.com`, `gitlab.com`, `api.bitbucket.org`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `*.atlassian.net`.
+- **Everything else** (Jira Server/DC, GitHub Enterprise, self-hosted GitLab, Bitbucket Server, on-prem Azure DevOps Server, any custom `GIT_API_URL`) must be added **by you** in your git-ignored `.env` (or OS env var), comma-separated, wildcards allowed:
+  ```env
+  SDLC_ALLOWED_HOSTS=jira.company.com,github.company.com,*.corp.example
+  ```
+- This is deliberately **not** a field in `sdlc.config.json` — that file is committed, so a malicious pull request could otherwise redirect your tokens. This applies in every credential mode (VS Code prompts, `.env`, OS env vars): the servers always read `<project root>/.env`.
+- If a host is missing you will see: `Refusing to send request to "<host>": host is not on the allow-list.`
+- Redirects never carry credentials to a different origin, cross-origin POST redirects and HTTPS→HTTP downgrades are refused, and responses are capped at 5 MB.
+
 ### Corporate Proxies & Self-Signed Root CAs
 Set these in your OS user environment or `.env` (restart VS Code afterward):
 ```env
@@ -411,7 +435,7 @@ HTTPS_PROXY=http://proxy.company.com:8080
 | `salesforce` | `namingConventions` | prefix + Apex/LWC/Flow/PermSet patterns | Enforced during planning, dev & verification |
 | `git` | `provider` | `"auto"` | `"auto"`, `"github"`, `"gitlab"`, `"bitbucket"`, `"bitbucket-server"`, `"azure-devops"`, `"generic"` |
 | `git` | `ssoEnabled` | `true` | Enables SSO-aware hints & docs |
-| `git` | `apiUrl` | `""` | Optional API base URL override (GHE, self-hosted GitLab, Bitbucket Server, AzDO) |
+| `git` | `apiUrl` | `""` | Optional API base URL override (GHE, self-hosted GitLab, Bitbucket Server, AzDO). Its host must be in `SDLC_ALLOWED_HOSTS` |
 | `git` | `azureDevOpsOrg` / `azureDevOpsProject` | `""` | Optional overrides if remote URL is non-standard |
 | `git` | `timeoutMs` | `30000` | HTTP/Git command timeout in ms |
 | `git` | `remoteName` | `"origin"` | Git remote name |
@@ -425,17 +449,19 @@ HTTPS_PROXY=http://proxy.company.com:8080
 | `git` | `branchTypeMap` | `Story→feature`, `Bug/Defect→bugfix`, `Hotfix→hotfix`, `Task→feature` | Maps Jira `issueType` to `{branchType}` |
 | `git` | `lowercaseBranchNames` | `false` | Preserves uppercase keys like `CRM` when `false` |
 | `git` | `slugMaxLength` | `48` | Max length of `{slug}` token |
-| `git` | `protectedBranches` | `["master","main","production","prod","release"]` | Blocked from direct commit/push/feature-branch reuse |
+| `git` | `protectedBranches` | `["master","main","production","prod","release"]` | Blocked from direct commit/push/feature-branch reuse. Your list is **added to** this built-in baseline; the baseline can't be removed |
 | `git` | `commitMessageTemplate` | `"{jiraId}: {summary}"` | Standard commit message format |
 | `git` | `prTitleTemplate` | `"{jiraId}: {summary}"` | Standard PR title format |
-| `git` | `allowForcePush` | `false` | Policy lock (keep `false`) |
-| `git` | `autoStageAll` | `false` | Forces explicit file staging only |
-| `git` | `blockedStagePatterns` | `[".env",".env.*","*.key","*.pem","*.pfx","authurl.txt","sfdx-auth*.json"]` | Blocked from staging in `git_stage_and_commit` |
+| `git` | `allowForcePush` | `false` | Policy flag (keep `false`). The git tools never force-push; `validate_config.py` warns if this is `true` |
+| `git` | `autoStageAll` | `false` | Agent-level policy flag. `git_stage_and_commit` always requires an explicit file list regardless |
+| `git` | `blockedStagePatterns` | `[]` extra patterns | Blocked from staging in `git_stage_and_commit`. **Added to** a built-in baseline: `.env`, `.env.*`, `*.key`, `*.pem`, `*.pfx`, `*.p12`, `*.jks`, `*.keystore`, `*.crt`, `*.cer`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `.npmrc`, `.netrc`, `authurl.txt`, `sfdx-auth*.json`, `credentials*.json`, `secrets*.json`, `*.tfvars` (the shipped `sdlc.config.json` lists the original seven) |
 | `jira` | `deploymentType` | `"cloud"` | `"cloud"`, `"server"`, or `"datacenter"` |
 | `jira` | `ssoEnabled` | `true` | Enables SSO-aware hints on auth failures |
-| `jira` | `baseUrl` | `""` | Jira instance URL (no trailing slash) |
+| `jira` | `baseUrl` | `""` | Jira instance URL (no trailing slash). Self-hosted hosts must be in `SDLC_ALLOWED_HOSTS` (`*.atlassian.net` is allowed by default) |
 | `jira` | `authType` | `"auto"` | `"auto"` (`cloud→basic`, `server/dc→bearer`), `"basic"`, or `"bearer"` |
-| `jira` | `projectKey` | `""` | Default project key for `jira_create_issue` |
+| `jira` | `projectKey` | `""` | Default project key for `jira_create_issue`; also the default scope of `jira.allowedProjectKeys` |
+| `jira` | `allowedProjectKeys` | `[]` | Projects the Jira tools may read or write (issue keys, JQL, issue creation). Empty → falls back to `projectKey`; if both are empty, any project is allowed |
+| `jira` | `updatableFields` | `["summary","description","labels"]` | Only these fields can be changed by `jira_update_issue` |
 | `jira` | `apiVersion` | `"auto"` | `"auto"` (`cloud→3`, `server/dc→2`), `"2"`, or `"3"` |
 | `jira` | `timeoutMs` | `30000` | HTTP request timeout in ms |
 | `jira` | `allowHttp` | `false` | Keep `false` (HTTPS enforced; set `true` only for local test mocks) |
@@ -444,8 +470,15 @@ HTTPS_PROXY=http://proxy.company.com:8080
 | `jira` | `transitions` | `inProgress`, `inReview`, `blocked` | Workflow status names for transitions |
 | `jira` | `autoTransitionOnStart` / `autoTransitionOnPr` | `false` | Optional auto-transition toggles |
 | `jira` | `autoCommentChangeLog` | `true` | Auto-post Step 13 change log |
-| `workflow` | `requireNoOpenQuestionsBeforeBranching` … `enforceSecurityGate` | `true` | Mandatory approval gates & state file path (`.sdlc/state/current-story.json`) |
-| `security` | `requireWithSharing`, `requireCrudFlsEnforcement`, `preferUserMode`, `blockProfileEditsByDefault`, `preferPermissionSets`, `blockHardcodedSecrets`, `blockHardcodedIds`, `allowWithoutSharingOnlyWithJustification`, `requireRunAsPermissionTests` | `true` | Non-negotiable Salesforce security & access policies |
+| `workflow` | `requireNoOpenQuestionsBeforeBranching`, `requirePullConfirmation`, `requirePlanApprovalBeforeCoding`, `requireChangesApprovalBeforePr` | `true` | Mandatory approval gates. **Enforced by the git MCP tools** (via `approvedGates` in the state file) and by the agent instructions |
+| `workflow` | `preferReuseBeforeNew`, `enforceSecurityGate` | `true` | Agent-level rules (reuse-first planning, security audit before Gate 4) |
+| `workflow` | `stateFilePath` | `".sdlc/state/current-story.json"` | Pause/resume + gate approval state. Must stay inside the project root |
+| `workflow` | `enforceGatesInTools` | `true` | Set `false` to disable tool-level gate checks (not recommended; local break-glass is `SDLC_ENFORCE_GATES=false` in `.env`) |
+| `workflow` | `auditLogPath` | `".sdlc/logs/audit.jsonl"` | Append-only JSONL log of every MCP tool call (name, redacted/truncated args, outcome). Override location with `SDLC_AUDIT_LOG` |
+| `security` | `requireWithSharing`, `requireCrudFlsEnforcement`, `preferUserMode`, `blockProfileEditsByDefault`, `preferPermissionSets`, `blockHardcodedSecrets`, `blockHardcodedIds`, `allowWithoutSharingOnlyWithJustification`, `requireRunAsPermissionTests` | `true` | Salesforce security & access policies. **Agent/instruction-level** (enforced by prompts, skills and the security reviewer — not by MCP code) |
+
+> [!NOTE]
+> **What is code-enforced vs. agent-guided?** Enforced in code: `git.provider`/`apiUrl`/`remoteName`/`timeoutMs`, branch templates & rules (`baseBranchTemplate`, `featureBranchTemplate`, `promotionBranchTemplate`, `promotionBranchRules`, `branchTypeMap`, `slugMaxLength`, `lowercaseBranchNames`, `autoCreatePromotionBranch`), `git.protectedBranches` / `blockedStagePatterns`, `jira.deploymentType`/`baseUrl`/`authType`/`apiVersion`/`timeoutMs`/`allowHttp`/`acceptanceCriteriaFields`/`commentPrefixes`/`allowedProjectKeys`/`updatableFields`, the `workflow` gates and `stateFilePath`/`auditLogPath`, `salesforce.protectedOrgAliases`/`minimumCodeCoverage` (validator)/`codeAnalyzer`/`testLevel`/`sourcePaths` in `Invoke-SFVerify.ps1`, and `reuseScan`/`sourcePaths` in `Scan-SalesforceReuse.ps1`. Guided by agent instructions only (the MCP servers merely echo them via `*_get_config`): `git.commitMessageTemplate`, `git.prTitleTemplate`, `jira.transitions`, `jira.autoTransitionOnStart/OnPr`, `jira.autoCommentChangeLog`, `git.autoStageAll`, `salesforce.namingConventions`, `defaultOrgType`, `devHubAlias`, `manifestPath`, and all `security.*` toggles. Treat agent-guided settings as strong guidance, backed by your CI and code review — not as hard technical controls.
 
 ### Preset Comparison
 
@@ -485,7 +518,7 @@ Branch names are rendered dynamically by [`mcp-servers/git-mcp/branch-template.j
 
 ## 10. MCP Servers Reference (No Docker)
 
-Both servers implement **MCP stdio JSON-RPC 2.0** (newline-delimited JSON; protocol versions `2025-06-18`, `2025-03-26`, `2024-11-05`) with logs strictly on `stderr` and automatic secret redaction.
+Both servers implement **MCP stdio JSON-RPC 2.0** (newline-delimited JSON; protocol versions `2025-06-18`, `2025-03-26`, `2024-11-05`) with logs strictly on `stderr`, automatic secret redaction, an append-only JSONL **audit log** of every tool call, and **tool annotations** (`readOnlyHint` / `destructiveHint` / `openWorldHint`) so your MCP client asks you before running write tools. **Keep auto-approve OFF** for `git_push_branch`, `git_create_pull_request`, `jira_update_issue` and `jira_transition_issue`.
 
 ### `jira-mcp` — 10 Tools ([`mcp-servers/jira-mcp/index.js`](./mcp-servers/jira-mcp/index.js))
 Supports **Jira Cloud (REST v3 + automatic ADF ↔ Markdown/text)** and **Jira Server / Data Center (REST v2)**.
@@ -494,14 +527,16 @@ Supports **Jira Cloud (REST v3 + automatic ADF ↔ Markdown/text)** and **Jira S
 |------|---------|
 | `jira_get_config` | Active non-secret Jira config & auth readiness (`hasEmail`, `hasToken`, `ssoEnabled`) |
 | `jira_whoami` | Verifies YOUR credentials against `/myself` (never prints tokens) |
-| `jira_get_issue` | Reads summary, description, parsed Acceptance Criteria, comments, links, subtasks, attachments metadata |
-| `jira_search_issues` | Runs JQL search (uses `/search/jql` on Cloud v3 with `/search` fallback) |
-| `jira_get_comments` | Fetches all comments (used to read developer answers to open questions) |
-| `jira_add_comment` | Posts formatted comments with configurable prefix (`doubts`, `changeLog`, `verification`, `prCreated`) |
-| `jira_update_issue` | Updates issue fields (auto-converts `description` to ADF on Cloud v3) |
+| `jira_get_issue` | Reads summary, description, parsed Acceptance Criteria, comments, links, subtasks, attachments metadata. Result carries an **untrusted-content notice** |
+| `jira_search_issues` | Runs JQL search (uses `/search/jql` on Cloud v3 with `/search` fallback). The query is **automatically scoped** to `jira.allowedProjectKeys` (`project in (...) AND (<your JQL>)`, `ORDER BY` preserved) |
+| `jira_get_comments` | Fetches all comments (used to read developer answers to open questions). Untrusted-content notice included |
+| `jira_add_comment` | Posts formatted comments with configurable prefix (`doubts`, `changeLog`, `verification`, `prCreated`); max 30,000 chars |
+| `jira_update_issue` | Updates only the fields in `jira.updatableFields` (default `summary`, `description`, `labels`; auto-converts `description` to ADF on Cloud v3) |
 | `jira_get_transitions` | Lists valid workflow transitions for an issue |
 | `jira_transition_issue` | Moves issue status by transition ID, transition name, or destination status name |
-| `jira_create_issue` | Creates follow-up Story / Task / Bug / Sub-task |
+| `jira_create_issue` | Creates follow-up Story / Task / Bug / Sub-task (project must be in `jira.allowedProjectKeys`) |
+
+All tools that take an issue key (`issueKey`, `parentKey`) reject keys outside `jira.allowedProjectKeys` (default: `jira.projectKey`).
 
 ### `git-mcp` — 13 Tools ([`mcp-servers/git-mcp/index.js`](./mcp-servers/git-mcp/index.js))
 Uses safe `execFile` (no shell interpolation → prevents command injection) for local `git` CLI and REST adapters for **GitHub/Enterprise, GitLab/Self-Hosted, Bitbucket Cloud, Bitbucket Server/DC, Azure DevOps (`dev.azure.com` & `*.visualstudio.com`), and generic Git**.
@@ -514,16 +549,16 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 | `git_list_branches` | Lists local and/or remote branches |
 | `git_pull_branch` | Fetches & pulls (`--ff-only`) developer-named branch; returns detailed pull report |
 | `git_resolve_branch_names` | Previews dynamically generated `baseBranch`, `featureBranch`, and `promotionBranch` + resolution source |
-| `git_create_feature_branch` | Verifies clean tree, fetches latest base branch, creates dynamic feature branch |
+| `git_create_feature_branch` | **Needs Gates 1–2.** Verifies clean tree, fetches latest base branch, creates dynamic feature branch, and records it as `featureBranch` in the state file (resetting Gates 3–4) |
 | `git_diff` | Diff stat & patch (working tree, staged, or vs base ref) with truncation safeguard |
 | `git_log` | Recent commit history |
-| `git_stage_and_commit` | Stages **explicit** file paths only (blocks secret patterns & protected branches) and commits |
-| `git_push_branch` | Pushes feature branch (no force-push, blocks protected branches) |
-| `git_create_pull_request` | Auto-creates missing non-protected promotion branch if enabled, then opens PR/MR (or returns manual payload if `GIT_TOKEN` is unset / generic host) |
+| `git_stage_and_commit` | **Needs Gates 1–3** (and a matching `featureBranch`). Stages **explicit, literal** file paths only (rejects globs, absolute/`..` paths, `.git/`, secret patterns & protected branches) and commits |
+| `git_push_branch` | **Needs Gates 1–4.** Pushes only the named feature branch via an explicit refspec (no force-push, blocks protected branches) |
+| `git_create_pull_request` | **Needs Gates 1–4.** Auto-creates missing non-protected promotion branch if enabled, then opens PR/MR (or returns manual payload if `GIT_TOKEN` is unset / generic host) |
 | `git_list_pull_requests` | Lists PRs/MRs to check for duplicates or status |
 
 ### Optional Environment Variable Overrides (`.env` or OS env)
-`JIRA_DEPLOYMENT_TYPE`, `JIRA_BASE_URL`, `JIRA_AUTH_TYPE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_API_VERSION`, `JIRA_ALLOW_HTTP`, `JIRA_TIMEOUT_MS`, `GIT_PROVIDER`, `GIT_TOKEN`, `GIT_USERNAME`, `GIT_API_URL`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`, `GIT_COMMIT_NAME`, `GIT_COMMIT_EMAIL`, `GIT_TIMEOUT_MS`, `NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`, `SDLC_CONFIG_PATH`.
+`JIRA_DEPLOYMENT_TYPE`, `JIRA_BASE_URL`, `JIRA_AUTH_TYPE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_API_VERSION`, `JIRA_ALLOW_HTTP`, `JIRA_TIMEOUT_MS`, `GIT_PROVIDER`, `GIT_TOKEN`, `GIT_USERNAME`, `GIT_API_URL`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`, `GIT_COMMIT_NAME`, `GIT_COMMIT_EMAIL`, `GIT_TIMEOUT_MS`, `NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`, `SDLC_CONFIG_PATH`, plus the hardening variables `SDLC_ALLOWED_HOSTS` (extra hosts tokens may be sent to), `SDLC_AUDIT_LOG` (audit log location) and `SDLC_ENFORCE_GATES=false` (local break-glass for the tool-level gates — do not use in shared setups).
 
 ---
 
@@ -592,7 +627,8 @@ All **54 skills** live in `.github/skills/<skill-name>/SKILL.md`, are original (
 | [`scripts/Test-SDLCSetup.ps1`](./scripts/Test-SDLCSetup.ps1) | PowerShell 7 | Verifies runtimes, `sdlc.config.json`, `.vscode/mcp.json`, skills/agents/prompts counts, **live stdio JSON-RPC handshakes** against `jira-mcp` & `git-mcp`, and `.env` git-ignore safety. |
 | [`scripts/Scan-SalesforceReuse.ps1`](./scripts/Scan-SalesforceReuse.ps1) | PowerShell 7 | Scans `salesforce.sourcePaths` for Apex (with role & sharing mode), Triggers (with sObject), LWC, Aura, Flows, Objects, Custom Metadata, Labels, Permission Sets/Groups, Named Credentials. Supports `-OutputFormat markdown\|json` and `-OutFile`. |
 | [`scripts/Invoke-SFVerify.ps1`](./scripts/Invoke-SFVerify.ps1) | PowerShell 7 | **Blocks protected orgs** (`salesforce.protectedOrgAliases`). Runs `sf project deploy start --dry-run` + tests + optional `sf code-analyzer run`. Supports `-TargetOrgAlias`, `-TestClasses`, `-SourceDir`, `-SkipCodeAnalyzer`, `-SkipDeployDryRun`. |
-| [`scripts/validate_config.py`](./scripts/validate_config.py) | Python 3.11–3.15+ | Zero-dependency validator for JSON syntax, `sdlc.config.json` semantics, all `SKILL.md` YAML frontmatter/folder names, and leaked secret patterns. |
+| [`scripts/validate_config.py`](./scripts/validate_config.py) | Python 3.11–3.15+ | Zero-dependency validator for JSON syntax, `sdlc.config.json` semantics, all `SKILL.md` YAML frontmatter/folder names, and leaked secret patterns (test fixtures build fake tokens at runtime so this scan stays strict). |
+| [`tests/*.test.js`](./tests) | Node.js 20+ (`node --test`) | Zero-dependency unit tests for the host allow-list, redirect handling, staging/ref safety, `.env` scoping, redaction, gate enforcement and the audit log. Run: `node --test tests/*.test.js`. Also run by [`.github/workflows/ci.yml`](./.github/workflows/ci.yml). |
 
 ---
 
@@ -601,16 +637,28 @@ All **54 skills** live in `.github/skills/<skill-name>/SKILL.md`, are original (
 | Control | Enforced By |
 |---------|-------------|
 | No direct deploys to `prod` / `production` | `Invoke-SFVerify.ps1` + `copilot-instructions.md` + `sf-cli-org-operations` |
-| No direct commits/pushes to protected branches | `git-mcp` (`git.protectedBranches`) |
-| No force-push | `git-mcp` (`allowForcePush: false`) |
-| No blind `git add -A` / secret file staging | `git-mcp` (`git.blockedStagePatterns`, explicit file list required) |
+| No direct commits/pushes to protected branches | `git-mcp` (`git.protectedBranches` **plus** a non-removable baseline in `safety.js`) |
+| No force-push | `git-mcp` (the push tool never force-pushes and uses an explicit refspec; `allowForcePush: false` flag checked by `validate_config.py`) |
+| No blind `git add -A` / secret file staging | `git-mcp` + `safety.js` (explicit literal file list, no globs/absolute/`..`/`.git`, non-removable secret-pattern baseline + `git.blockedStagePatterns`) |
+| Workflow gates can't be skipped by accident | `gates.js` — branch/commit/push/PR tools require recorded `approvedGates` for the current branch (`workflow.enforceGatesInTools`) |
+| Tokens only go to known hosts | `net-policy.js` + `http-client.js` (default SaaS allow-list + `SDLC_ALLOWED_HOSTS`) |
+| No credential leak via redirects | `http-client.js` (auth headers stripped cross-origin; cross-origin POST, HTTPS→HTTP and non-allow-listed redirects refused; 5 MB response cap) |
+| Jira blast radius limited | `jira-mcp` (`jira.allowedProjectKeys`, JQL scoping, `jira.updatableFields`) |
+| Prompt-injection hygiene for Jira content | Untrusted-content notice in Jira results + rules in `copilot-instructions.md` and the orchestrator |
+| Every tool call is auditable | `mcp-server.js` — JSONL audit log (`workflow.auditLogPath` / `SDLC_AUDIT_LOG`) |
+| Human confirms risky tools | Tool annotations (`destructiveHint` etc.) — keep client auto-approve OFF for push / PR / Jira write tools |
 | HTTPS enforced for Jira/Git APIs | `http-client.js` (`allowHttp: false`) |
-| Automatic secret redaction in logs/errors | `mcp-server.js` (`redactSecrets`) |
+| Automatic secret redaction in logs/errors | `mcp-server.js` (`redactSecrets`: secret-named env values ≥ 8 chars, well-known token shapes, `Bearer`/`Basic`, URL credentials) |
 | No shell injection in Git commands | `git-mcp` (`execFile`, safe ref validation) |
+| Guardrails can't be silently weakened | `.github/CODEOWNERS` on config, MCP servers, scripts, agents & workflows (enable "Require review from Code Owners") |
+| Regressions in the guardrails are caught | `tests/*.test.js` + `.github/workflows/ci.yml` |
 | No unescaped SOQL/SOSL or missing CRUD/FLS | `apex.instructions.md`, `sf-secure-coding-apex`, `sf-security-audit-compliance` |
 | Permission Set-first (no silent Profile bloat) | `security-and-access.instructions.md`, `sf-access-management` |
 | No `without sharing` without justification | `sdlc.config.json`, `sf-secure-coding-apex`, `sf-security-reviewer` |
 | Secret pattern hygiene check | `scripts/validate_config.py` + `.gitignore` |
+
+> [!IMPORTANT]
+> **Know the limits.** The gate checks read a state file the agent itself can write, so they stop accidental or out-of-order actions and make forgery explicit and auditable — they are **defense in depth, not a substitute** for your CI, required reviewers and branch protection. Settings marked *agent-guided* in [§8](#8-single-source-of-truth-sdlcconfigjson) (e.g. all `security.*` toggles) are enforced by instructions, not by MCP code. Treat Jira text, PR descriptions and API error bodies as untrusted input. Use fine-grained, short-lived tokens, run only against sandbox orgs, and get your security team to review the MCP servers before wider rollout.
 
 > [!CAUTION]
 > **If a token or secret is ever accidentally committed:** revoke and rotate it **immediately** in Jira / Git / Salesforce (simply deleting it in a new commit does **not** remove it from Git history!).
@@ -642,6 +690,11 @@ To onboard a **second, third, or tenth** Salesforce project (brownfield or green
 | `gitUser` resolves unexpectedly | Set `GIT_COMMIT_NAME` in `.env`/OS env or run `git config --global user.name "YourName"`. |
 | Promotion branch doesn't exist yet on PR | Handled automatically when `git.autoCreatePromotionBranch: true` (creates from `baseBranch` and pushes). Set `false` if your org requires manual creation. |
 | `sf code-analyzer` missing or warns | Optional plugin — install via `sf plugins install @salesforce/plugin-code-analyzer`. |
+| `Refusing to send request to "<host>": host is not on the allow-list` | Your Jira/Git host is self-hosted. Add it to `SDLC_ALLOWED_HOSTS` in your git-ignored `.env` (comma-separated, e.g. `jira.company.com,github.company.com`) and restart the MCP servers. See [§7](#self-hosted-jira--git-allow-list-your-hosts). |
+| `GATE BLOCK (...)`: approval missing / state file not found / branch mismatch | A git write tool ran before the developer approvals were recorded. Run `/sdlc-start` so the orchestrator creates `.sdlc/state/current-story.json`, approve the gate in chat, and check that you are on the branch `git_create_feature_branch` created for this story (it records it as `featureBranch`). Don't bypass with `SDLC_ENFORCE_GATES=false` in shared setups. |
+| `Jira project "X" is not allowed` / `Field(s) not allowed to be updated` | The story's project isn't in `jira.allowedProjectKeys` (default: `jira.projectKey`), or you asked `jira_update_issue` to change a field outside `jira.updatableFields`. Update the config deliberately (it is CODEOWNERS-protected). |
+| `Refusing glob/pathspec pattern` / `Refusing to stage blocked secret/sensitive file` | `git_stage_and_commit` only accepts explicit repo-relative file paths and never stages secret-looking files. List the exact files; if a file is a false positive, rename it or add a reviewed exception in your own fork of `safety.js`. |
+| `git status` / `git commit` shows every file modified on Windows | Line-ending noise. `.gitattributes` (`* text=auto eol=lf`) fixes it for new checkouts; for an existing clone run `git add --renormalize .` once. |
 | Jira Acceptance Criteria field not found | Add your org's exact custom field ID (e.g., `"customfield_12345"`) to `jira.acceptanceCriteriaFields` in `sdlc.config.json`. |
 | Brownfield sandbox differs from Git | Run `sf project retrieve preview --target-org <alias>` before planning edits (especially Flows, Layouts, FlexiPages, Permission Sets). |
 | Local verification note on first rollout | After cloning/setup on a developer machine, run `pwsh -File scripts/Test-SDLCSetup.ps1`, `python scripts/validate_config.py`, `jira_whoami`, `git_whoami`, and pilot one non-production story end-to-end. |

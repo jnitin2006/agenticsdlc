@@ -1,12 +1,25 @@
 /**
  * Zero-dependency HTTP/HTTPS JSON client using Node.js built-ins.
- * Enforces timeouts and surfaces clear error messages with body excerpts.
+ * Enforces timeouts, a host allow-list, response size limits and safe redirect handling
+ * (credentials are never forwarded to a different origin).
  */
 'use strict';
 
 const http = require('node:http');
 const https = require('node:https');
 const { URL } = require('node:url');
+const { getAllowedHosts, isHostAllowed } = require('./net-policy');
+
+const SENSITIVE_HEADERS = ['authorization', 'proxy-authorization', 'private-token', 'cookie', 'x-api-key'];
+const DEFAULT_MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
+
+function stripSensitiveHeaders(headers) {
+  const out = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    if (!SENSITIVE_HEADERS.includes(k.toLowerCase())) out[k] = v;
+  }
+  return out;
+}
 
 function requestJson(urlString, options = {}) {
   const {
@@ -16,6 +29,8 @@ function requestJson(urlString, options = {}) {
     timeoutMs = 30000,
     allowHttp = false,
     maxRedirects = 3,
+    allowedHosts = getAllowedHosts(),
+    maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   } = options;
 
   return new Promise((resolve, reject) => {
@@ -31,6 +46,17 @@ function requestJson(urlString, options = {}) {
       reject(
         new Error(
           `Refusing insecure HTTP request to ${parsed.origin}. Use HTTPS (or set JIRA_ALLOW_HTTP=true only for local test mocks).`
+        )
+      );
+      return;
+    }
+
+    if (!isHostAllowed(parsed.hostname, allowedHosts)) {
+      reject(
+        new Error(
+          `Refusing to send request to "${parsed.hostname}": host is not on the allow-list. ` +
+            `If this is your company's Jira/Git host, add it to SDLC_ALLOWED_HOSTS in your git-ignored .env file ` +
+            `(comma-separated, e.g. SDLC_ALLOWED_HOSTS=jira.company.com,github.company.com).`
         )
       );
       return;
@@ -60,17 +86,38 @@ function requestJson(urlString, options = {}) {
       parsed,
       { method, headers: reqHeaders, timeout: timeoutMs },
       (res) => {
-        // Handle redirects for safe methods
         if (
           [301, 302, 303, 307, 308].includes(res.statusCode) &&
           res.headers.location &&
           maxRedirects > 0
         ) {
           res.resume();
-          const nextUrl = new URL(res.headers.location, parsed).toString();
+          let next;
+          try {
+            next = new URL(res.headers.location, parsed);
+          } catch {
+            reject(new Error(`Invalid redirect location from ${parsed.origin}`));
+            return;
+          }
+          if (parsed.protocol === 'https:' && next.protocol !== 'https:') {
+            reject(new Error(`Refusing redirect from HTTPS to ${next.protocol} (${next.origin}).`));
+            return;
+          }
+          const crossOrigin = next.origin !== parsed.origin;
+          if (crossOrigin && method !== 'GET') {
+            reject(
+              new Error(
+                `Refusing cross-origin ${res.statusCode} redirect for ${method} request (${parsed.origin} -> ${next.origin}).`
+              )
+            );
+            return;
+          }
+          // Never forward credentials to a different origin.
+          const nextHeaders = crossOrigin ? stripSensitiveHeaders(headers) : headers;
           resolve(
-            requestJson(nextUrl, {
+            requestJson(next.toString(), {
               ...options,
+              headers: nextHeaders,
               maxRedirects: maxRedirects - 1,
             })
           );
@@ -78,7 +125,22 @@ function requestJson(urlString, options = {}) {
         }
 
         const chunks = [];
-        res.on('data', (chunk) => chunks.push(chunk));
+        let received = 0;
+        let aborted = false;
+        // Without this handler a destroyed/aborted response emits an uncaught 'error' and crashes the server.
+        res.on('error', (err) => reject(err));
+        res.on('data', (chunk) => {
+          if (aborted) return;
+          received += chunk.length;
+          if (received > maxResponseBytes) {
+            aborted = true;
+            reject(new Error(`Response from ${parsed.origin} exceeded ${maxResponseBytes} bytes; aborted.`));
+            res.destroy();
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           let json = null;
@@ -137,4 +199,4 @@ function requestJson(urlString, options = {}) {
   });
 }
 
-module.exports = { requestJson };
+module.exports = { requestJson, stripSensitiveHeaders };
