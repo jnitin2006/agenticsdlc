@@ -56,7 +56,7 @@ Never share passwords or tokens with teammates.
 STEP 1: PUT THIS KIT IN YOUR PROJECT & OPEN IN VS CODE
 --------------------------------------------------------------------------------
 - If you are starting fresh, just open this folder in VS Code:
-    C:\Users\Nitin\Downloads\Agentic SDLC
+    <path-to>\Agentic SDLC   (the folder where you copied/cloned this kit)
 
 - If you ALREADY have a Salesforce project folder (Git repo), copy these
   items from this kit into the main folder of your Salesforce project:
@@ -433,7 +433,7 @@ STEP-BY-STEP EXPLANATION OF WHAT HAPPENS AT EACH STAGE
                    base branch (master/main) using the template in
                    sdlc.config.json:
                      feature/feature-{projectKey}-{issueNumber}-{gitUser}
-                     Example: feature/feature-CRM-5756756-Nitin
+                     Example: feature/feature-CRM-5756756-jdoe
   Step 9  (Agent): Scans your repo (and org if connected) to find existing
                    reusable Apex, LWCs, Flows, Fields, Custom Metadata, Labels,
                    and Permission Sets.
@@ -465,7 +465,7 @@ STEP-BY-STEP EXPLANATION OF WHAT HAPPENS AT EACH STAGE
                    pushes your feature branch, resolves the promotion branch
                    from sdlc.config.json:
                      promotion/promotion-{projectKey}-{issueNumber}-{gitUser}
-                     Example: promotion/promotion-CRM-5756756-Nitin
+                     Example: promotion/promotion-CRM-5756756-jdoe
                    (auto-creates the promotion branch from baseBranch if it
                     doesn't exist yet and autoCreatePromotionBranch is true),
                    opens the Pull Request, and posts the PR link back to Jira!

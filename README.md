@@ -272,7 +272,7 @@ Recommended VS Code extensions (auto-suggested via [`.vscode/extensions.json`](.
 ## 6. Step-by-Step Setup & Developer Onboarding
 
 ### Step 1: Add the Kit to Your Workspace
-- **Standalone:** Open `C:\Users\Nitin\Downloads\Agentic SDLC` in VS Code.
+- **Standalone:** Open `<path-to>\Agentic SDLC` (the folder where you extracted/cloned this kit) in VS Code.
 - **Existing Salesforce Repo (recommended):** Copy `.vscode/`, `.github/`, `mcp-servers/`, `config/presets/`, `templates/`, `scripts/`, `docs/`, `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `SETUP-GUIDE-EASY.txt`, and `README.md` into the repo root. Merge `.gitignore` rules into your existing `.gitignore` (and merge `.vscode/settings.json` / `extensions.json` if you already have them).
 - Accept the **Install Recommended Extensions** popup in VS Code.
 
@@ -466,17 +466,17 @@ HTTPS_PROXY=http://proxy.company.com:8080
 
 Branch names are rendered dynamically by [`mcp-servers/git-mcp/branch-template.js`](./mcp-servers/git-mcp/branch-template.js) — **never hardcoded**.
 
-### Default Output Example (Jira ID `CRM-5756756`, Git user `Nitin`)
+### Default Output Example (Jira ID `CRM-5756756`, Git user `jdoe`)
 
 | Branch | Template | Generated Name |
 |--------|----------|----------------|
-| **Feature Branch** | `feature/feature-{projectKey}-{issueNumber}-{gitUser}` | `feature/feature-CRM-5756756-Nitin` |
-| **Promotion / PR Branch** | `promotion/promotion-{projectKey}-{issueNumber}-{gitUser}` | `promotion/promotion-CRM-5756756-Nitin` |
+| **Feature Branch** | `feature/feature-{projectKey}-{issueNumber}-{gitUser}` | `feature/feature-CRM-5756756-jdoe` |
+| **Promotion / PR Branch** | `promotion/promotion-{projectKey}-{issueNumber}-{gitUser}` | `promotion/promotion-CRM-5756756-jdoe` |
 
 ### All Supported Template Tokens
 `{branchType}`, `{jiraId}`, `{jiraIdLower}`, `{projectKey}`, `{projectKeyLower}`, `{issueNumber}`, `{issueType}`, `{slug}`, `{fixVersion}`, `{release}`, `{env}`, `{date}`, `{dateIso}`, `{year}`, `{month}`, `{day}`, `{user}`, `{gitUser}`, `{baseBranch}`
 
-- **`{gitUser}` auto-resolution order:** explicit arg → `GIT_COMMIT_NAME` → `GIT_USERNAME` → `git config user.name` → OS user (`USERNAME`/`USER`). Spaces and illegal ref characters are sanitized safely (e.g., `"Nitin Kumar"` → `"Nitin-Kumar"`).
+- **`{gitUser}` auto-resolution order:** explicit arg → `GIT_COMMIT_NAME` → `GIT_USERNAME` → `git config user.name` → OS user (`USERNAME`/`USER`). Spaces and illegal ref characters are sanitized safely (e.g., `"Jane Doe"` → `"Jane-Doe"`).
 - **Missing optional tokens:** collapse cleanly without double slashes (`//`) or dangling hyphens (`-`). If a promotion template token is missing, it falls back safely to `git.targetPrBranch`.
 - **Conditional rules (`promotionBranchRules`):** Leave `[]` (default) to always use `promotionBranchTemplate`, OR add ordered rules (e.g., hotfix → `{baseBranch}`, story with `fixVersion` → `release/{fixVersion}`).
 - **Preview before creating:** Always call `git_resolve_branch_names` first to inspect exact generated names and resolution sources.

@@ -55,8 +55,8 @@ Instead of hardcoded branch names, `git-mcp` resolves `baseBranch`, `featureBran
 - **`promotionBranchRules`:** Optional ordered conditional rules evaluated before `promotionBranchTemplate` (empty `[]` by default so every story uses `promotionBranchTemplate`).
 - **`targetPrBranch`:** Safe fallback when no rule/template matches or required dynamic tokens are empty.
 
-Example outcome with default config (JIRA ID `CRM-5756756`, Git user `Nitin`):
+Example outcome with default config (JIRA ID `CRM-5756756`, Git user `jdoe`):
 | Item | Generated Branch Name |
 |---|---|
-| Feature branch | `feature/feature-CRM-5756756-Nitin` |
-| Promotion / PR branch | `promotion/promotion-CRM-5756756-Nitin` |
+| Feature branch | `feature/feature-CRM-5756756-jdoe` |
+| Promotion / PR branch | `promotion/promotion-CRM-5756756-jdoe` |
