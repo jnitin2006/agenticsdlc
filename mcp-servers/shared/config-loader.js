@@ -1,6 +1,6 @@
 /**
- * Loads sdlc.config.json and optional git-ignored .env file without overriding
- * explicit environment variables injected by VS Code or the OS shell.
+ * Loads sdlc.config.json and an optional git-ignored .env file (project root ONLY)
+ * without overriding explicit environment variables injected by VS Code or the OS shell.
  */
 'use strict';
 
@@ -40,9 +40,13 @@ function findFileUpwards(startDir, fileName, maxDepth = 6) {
   return null;
 }
 
+/**
+ * Only reads <baseDir>/.env. It deliberately does NOT walk up parent folders, so an unrelated
+ * .env belonging to another project/user directory is never silently picked up.
+ */
 function loadDotEnv(baseDir) {
-  const envPath = findFileUpwards(baseDir, '.env');
-  if (!envPath) return null;
+  const envPath = path.join(path.resolve(baseDir), '.env');
+  if (!fs.existsSync(envPath)) return null;
   try {
     const parsed = parseDotEnv(fs.readFileSync(envPath, 'utf8'));
     for (const [k, v] of Object.entries(parsed)) {
@@ -81,4 +85,18 @@ function envOr(name, fallback = '') {
   return v !== undefined && v !== '' ? v : fallback;
 }
 
-module.exports = { loadSdlcConfig, loadDotEnv, parseDotEnv, envOr };
+/**
+ * Resolve a config-supplied relative path and guarantee it stays inside projectRoot
+ * (prevents a tampered config from pointing state/log files at arbitrary locations).
+ */
+function resolveInsideRoot(projectRoot, relPath) {
+  const root = path.resolve(projectRoot);
+  const resolved = path.resolve(root, String(relPath || ''));
+  const rel = path.relative(root, resolved);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Path "${relPath}" must stay inside the project root.`);
+  }
+  return resolved;
+}
+
+module.exports = { loadSdlcConfig, loadDotEnv, parseDotEnv, envOr, resolveInsideRoot };

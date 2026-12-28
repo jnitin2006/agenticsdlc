@@ -2,9 +2,15 @@
  * Minimal, zero-dependency MCP stdio JSON-RPC 2.0 server runtime.
  * Follows MCP stdio transport specification: newline-delimited JSON messages
  * on stdin/stdout, diagnostic logging strictly on stderr.
+ *
+ * Adds: secret redaction, append-only JSONL audit log of every tool call, and
+ * tool annotations (readOnlyHint / destructiveHint) so MCP clients can ask the human
+ * to confirm risky tools instead of auto-approving them.
  */
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const readline = require('node:readline');
 
 const SUPPORTED_PROTOCOL_VERSIONS = [
@@ -13,19 +19,34 @@ const SUPPORTED_PROTOCOL_VERSIONS = [
   '2024-11-05',
 ];
 
+// Env var NAMES that hold secrets. "PAT" only counts as a whole word (so PATH / PATHEXT are NOT matched).
+const SECRET_ENV_NAME = /TOKEN|PASSWORD|PASSWD|SECRET|API_?KEY|CREDENTIAL|(^|_)PAT($|_)/i;
+
+// Well-known credential shapes, redacted even if they never appeared in the environment.
+const SECRET_VALUE_PATTERNS = [
+  /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+  /\bglpat-[A-Za-z0-9_-]{16,}\b/g,
+  /\bATATT[A-Za-z0-9_\-=]{20,}/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
+  /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|$)/g,
+];
+
 function redactSecrets(text, extraSecrets = []) {
   if (typeof text !== 'string') return String(text ?? '');
   let out = text;
-  const envSecretKeys = Object.keys(process.env).filter((k) =>
-    /(TOKEN|PASSWORD|SECRET|API_KEY|PAT)/i.test(k)
-  );
+  const envSecretKeys = Object.keys(process.env).filter((k) => SECRET_ENV_NAME.test(k));
   const values = [
     ...extraSecrets,
     ...envSecretKeys.map((k) => process.env[k]),
-  ].filter((v) => v && String(v).length >= 6);
+  ].filter((v) => v && String(v).length >= 8);
 
   for (const val of values) {
     out = out.split(String(val)).join('***REDACTED***');
+  }
+  for (const re of SECRET_VALUE_PATTERNS) {
+    out = out.replace(re, '***REDACTED***');
   }
   // Redact common Authorization / token URL patterns
   out = out.replace(/(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 ***REDACTED***');
@@ -33,11 +54,29 @@ function redactSecrets(text, extraSecrets = []) {
   return out;
 }
 
+function summarizeArgs(args) {
+  const summary = {};
+  for (const [k, v] of Object.entries(args || {})) {
+    if (typeof v === 'string') {
+      const clean = redactSecrets(v);
+      summary[k] = clean.length > 200 ? `${clean.slice(0, 200)}...(${clean.length} chars)` : clean;
+    } else if (Array.isArray(v)) {
+      summary[k] = `[array:${v.length}]`;
+    } else if (v && typeof v === 'object') {
+      summary[k] = `{keys:${Object.keys(v).join(',')}}`;
+    } else {
+      summary[k] = v;
+    }
+  }
+  return summary;
+}
+
 class McpServer {
-  constructor({ name, version, description = '' }) {
+  constructor({ name, version, description = '', auditLogPath = '' }) {
     this.name = name;
     this.version = version;
     this.description = description;
+    this.auditLogPath = auditLogPath;
     this.tools = new Map();
     this.initialized = false;
   }
@@ -49,9 +88,34 @@ class McpServer {
     this.tools.set(definition.name, { definition, handler });
   }
 
+  /** Attach MCP tool annotations: { toolName: { readOnlyHint, destructiveHint, openWorldHint, idempotentHint } } */
+  setAnnotations(map) {
+    for (const [toolName, annotations] of Object.entries(map)) {
+      const entry = this.tools.get(toolName);
+      if (!entry) throw new Error(`setAnnotations: unknown tool ${toolName}`);
+      entry.definition.annotations = { ...(entry.definition.annotations || {}), ...annotations };
+    }
+  }
+
   log(level, message) {
     const safe = redactSecrets(message);
     process.stderr.write(`[${this.name}] [${level}] ${safe}\n`);
+  }
+
+  audit(event) {
+    if (!this.auditLogPath) return;
+    try {
+      fs.mkdirSync(path.dirname(this.auditLogPath), { recursive: true });
+      const record = {
+        ts: new Date().toISOString(),
+        server: this.name,
+        osUser: process.env.USERNAME || process.env.USER || '',
+        ...event,
+      };
+      fs.appendFileSync(this.auditLogPath, `${JSON.stringify(record)}\n`, { encoding: 'utf8' });
+    } catch (err) {
+      this.log('warn', `Audit log write failed: ${err?.message || err}`);
+    }
   }
 
   send(payload) {
@@ -122,18 +186,32 @@ class McpServer {
             this.sendError(id, -32602, `Unknown tool: ${toolName}`);
             return;
           }
+          const started = Date.now();
           try {
             const output = await entry.handler(args);
             const text =
               typeof output === 'string'
                 ? output
                 : JSON.stringify(output, null, 2);
+            this.audit({
+              tool: toolName,
+              args: summarizeArgs(args),
+              outcome: 'ok',
+              ms: Date.now() - started,
+            });
             this.sendResult(id, {
               content: [{ type: 'text', text: redactSecrets(text) }],
               isError: false,
             });
           } catch (toolErr) {
             const message = redactSecrets(toolErr?.message || String(toolErr));
+            this.audit({
+              tool: toolName,
+              args: summarizeArgs(args),
+              outcome: 'error',
+              error: message.slice(0, 300),
+              ms: Date.now() - started,
+            });
             this.log('error', `Tool ${toolName} failed: ${message}`);
             this.sendResult(id, {
               content: [{ type: 'text', text: `ERROR: ${message}` }],
@@ -189,4 +267,4 @@ class McpServer {
   }
 }
 
-module.exports = { McpServer, redactSecrets };
+module.exports = { McpServer, redactSecrets, summarizeArgs };

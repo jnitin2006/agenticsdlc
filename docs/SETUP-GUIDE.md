@@ -9,7 +9,7 @@ Verify these are installed on each developer's workstation (and on `PATH`):
 - **PowerShell 7 (`pwsh`)**
 - **Python 3.11–3.15+** (optional, for `scripts/validate_config.py`)
 
-> **Tip:** Copy this entire kit directly into any existing or new Salesforce DX repository root (merging `.vscode/`, `.github/`, `mcp-servers/`, `config/`, `templates/`, `scripts/`, `sdlc.config.json`, `.gitignore`), OR open this folder directly as a standalone workspace.
+> **Tip:** Copy this entire kit directly into any existing or new Salesforce DX repository root (merging `.vscode/`, `.github/`, `mcp-servers/`, `tests/`, `config/`, `templates/`, `scripts/`, `docs/`, `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `.gitattributes`, `.gitignore`), OR open this folder directly as a standalone workspace. If you already have `.github/CODEOWNERS` or `.github/workflows/`, merge the kit's entries instead of overwriting, and put your own team in `CODEOWNERS`.
 
 ---
 
@@ -37,6 +37,15 @@ Set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `GIT_TOKEN` (and optional `
 
 ---
 
+### Self-Hosted Jira / Git? Allow-List Your Hosts (all options)
+The MCP servers only send your tokens to an allow-list of hosts. Defaults: `api.github.com`, `github.com`, `gitlab.com`, `api.bitbucket.org`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `*.atlassian.net`. For Jira Server/DC, GitHub Enterprise, self-hosted GitLab, Bitbucket Server, Azure DevOps Server or a custom `GIT_API_URL`, add your hosts to your git-ignored `.env` (this works even if you use VS Code prompts for the tokens, because the servers always read `<project root>/.env`):
+```env
+SDLC_ALLOWED_HOSTS=jira.company.com,github.company.com
+```
+It is intentionally **not** set in `sdlc.config.json`, because that file is committed and could be tampered with by a pull request. Without it you will see `Refusing to send request to "<host>": host is not on the allow-list`.
+
+---
+
 ## 3. Authenticate Salesforce CLI (Per User)
 ```powershell
 sf org login web --alias <your-dev-sandbox-alias>
@@ -57,6 +66,7 @@ If your company uses a corporate TLS inspection proxy or internal root CA for on
 ```powershell
 pwsh -File scripts/Test-SDLCSetup.ps1
 python scripts/validate_config.py
+node --test tests/*.test.js
 ```
 You should see `[PASS]` for both `MCP: jira-mcp` and `MCP: git-mcp` handshakes, config validation, skills count, and secret hygiene.
 
@@ -68,3 +78,5 @@ Ask Copilot:
 - *"Check my Git identity and detected provider using `git_whoami` and `git_get_config`."*
 
 Neither command ever prints your token!
+
+> **Safety defaults to keep:** leave your MCP client's *auto-approve* OFF for `git_push_branch`, `git_create_pull_request`, `jira_update_issue` and `jira_transition_issue`, and review `.sdlc/logs/audit.jsonl` if you ever want to see exactly what the tools did.

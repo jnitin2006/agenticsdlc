@@ -133,7 +133,9 @@
     },
     "autoTransitionOnStart": false,
     "autoTransitionOnPr": false,
-    "autoCommentChangeLog": true
+    "autoCommentChangeLog": true,
+    "allowedProjectKeys": [],
+    "updatableFields": ["summary", "description", "labels"]
   },
   "workflow": {
     "requireNoOpenQuestionsBeforeBranching": true,
@@ -142,7 +144,9 @@
     "requireChangesApprovalBeforePr": true,
     "preferReuseBeforeNew": true,
     "stateFilePath": ".sdlc/state/current-story.json",
-    "enforceSecurityGate": true
+    "enforceSecurityGate": true,
+    "enforceGatesInTools": true,
+    "auditLogPath": ".sdlc/logs/audit.jsonl"
   },
   "security": {
     "requireWithSharing": true,

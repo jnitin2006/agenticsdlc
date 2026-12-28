@@ -11,7 +11,8 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const path = require('node:path');
 const { McpServer, redactSecrets } = require('../shared/mcp-server');
-const { loadSdlcConfig, envOr } = require('../shared/config-loader');
+const { loadSdlcConfig, envOr, resolveInsideRoot } = require('../shared/config-loader');
+const { assertGates, recordFeatureBranch } = require('../shared/gates');
 const {
   stripCredentialsFromUrl,
   parseRemoteUrl,
@@ -20,9 +21,26 @@ const {
   listPullRequests,
 } = require('./providers');
 const { resolveBranchNames } = require('./branch-template');
+const {
+  BASELINE_BLOCKED_STAGE_PATTERNS,
+  BASELINE_PROTECTED_BRANCHES,
+  unionList,
+  assertSafeRefName,
+  validateStagePaths,
+} = require('./safety');
 
 const execFileAsync = promisify(execFile);
 const { config, configPath, projectRoot } = loadSdlcConfig();
+
+function resolveAuditLogPath() {
+  const fromEnv = envOr('SDLC_AUDIT_LOG', '');
+  if (fromEnv) return path.resolve(fromEnv);
+  try {
+    return resolveInsideRoot(projectRoot, config?.workflow?.auditLogPath || '.sdlc/logs/audit.jsonl');
+  } catch {
+    return resolveInsideRoot(projectRoot, '.sdlc/logs/audit.jsonl');
+  }
+}
 
 function getGitSettings() {
   const gitCfg = config?.git || {};
@@ -41,20 +59,14 @@ function getGitSettings() {
     branchTypeMap: gitCfg.branchTypeMap || { default: 'feature' },
     lowercaseBranchNames: gitCfg.lowercaseBranchNames !== false,
     slugMaxLength: Number(gitCfg.slugMaxLength) || 48,
-    protectedBranches: gitCfg.protectedBranches || ['master', 'main', 'production', 'prod', 'release'],
+    // Config can add protected branches but never remove the baseline set.
+    protectedBranches: unionList(BASELINE_PROTECTED_BRANCHES, gitCfg.protectedBranches),
     featureBranchTemplate: gitCfg.featureBranchTemplate || '{branchType}/{jiraId}-{slug}',
     commitMessageTemplate: gitCfg.commitMessageTemplate || '{jiraId}: {summary}',
     prTitleTemplate: gitCfg.prTitleTemplate || '{jiraId}: {summary}',
     allowForcePush: Boolean(gitCfg.allowForcePush),
-    blockedStagePatterns: gitCfg.blockedStagePatterns || [
-      '.env',
-      '.env.*',
-      '*.key',
-      '*.pem',
-      '*.pfx',
-      'authurl.txt',
-      'sfdx-auth*.json',
-    ],
+    // Config can add blocked patterns but never remove the baseline set.
+    blockedStagePatterns: unionList(BASELINE_BLOCKED_STAGE_PATTERNS, gitCfg.blockedStagePatterns),
     token: envOr('GIT_TOKEN', ''),
     username: envOr('GIT_USERNAME', ''),
     azureDevOpsOrg: envOr('AZURE_DEVOPS_ORG', gitCfg.azureDevOpsOrg || ''),
@@ -63,30 +75,6 @@ function getGitSettings() {
     commitEmail: envOr('GIT_COMMIT_EMAIL', ''),
     timeoutMs: Number(envOr('GIT_TIMEOUT_MS', String(gitCfg.timeoutMs || 30000))) || 30000,
   };
-}
-
-function assertSafeRefName(name, label = 'branch name') {
-  const clean = String(name || '').trim();
-  if (!clean) throw new Error(`${label} cannot be empty.`);
-  if (clean.startsWith('-') || clean.includes('..') || clean.includes('@{') || /[\s~^:?*[\\\x00-\x1f]/.test(clean)) {
-    throw new Error(`Invalid or unsafe ${label}: "${clean}".`);
-  }
-  return clean;
-}
-
-function matchesBlockedPattern(filePath, patterns) {
-  const base = path.basename(filePath);
-  const normalized = filePath.replace(/\\/g, '/');
-  return patterns.some((pat) => {
-    const regexStr =
-      '^' +
-      pat
-        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-        .replace(/\*/g, '.*') +
-      '$';
-    const re = new RegExp(regexStr, 'i');
-    return re.test(base) || re.test(normalized);
-  });
 }
 
 async function runGit(args, cwd = projectRoot) {
@@ -172,6 +160,7 @@ const server = new McpServer({
   name: 'salesforce-sdlc-git-mcp',
   version: '1.0.0',
   description: 'Generic Git MCP server (Git CLI + GitHub/GitLab/Bitbucket/Azure DevOps PR APIs, no Docker).',
+  auditLogPath: resolveAuditLogPath(),
 });
 
 server.registerTool(
@@ -394,6 +383,7 @@ server.registerTool(
   },
   async (args) => {
     const s = getGitSettings();
+    assertGates(config, projectRoot, 'branch');
     if (!args.branchName && !args.jiraId) {
       throw new Error('Provide either branchName or jiraId to build the feature branch name.');
     }
@@ -418,8 +408,17 @@ server.registerTool(
     await runGit(['pull', '--ff-only', s.remoteName, base]);
     await runGit(['checkout', '-b', target]);
 
+    // Bind the story's approvals to the exact branch just created (resets plan/changes approvals).
+    let stateRecorded = false;
+    try {
+      stateRecorded = recordFeatureBranch(config, projectRoot, target);
+    } catch (stateErr) {
+      server.log('warn', `Could not record featureBranch in state file: ${stateErr.message}`);
+    }
+
     return {
       created: true,
+      stateFeatureBranchRecorded: stateRecorded,
       featureBranch: target,
       featureSource: resolved.featureSource,
       baseBranch: base,
@@ -510,23 +509,20 @@ server.registerTool(
   },
   async ({ files, message }) => {
     const s = getGitSettings();
-    if (!Array.isArray(files) || files.length === 0) {
-      throw new Error('Explicit list of files is required to stage.');
-    }
-    const blocked = files.filter((f) => matchesBlockedPattern(f, s.blockedStagePatterns));
-    if (blocked.length > 0) {
-      throw new Error(
-        `Refusing to stage blocked secret/sensitive file(s): ${blocked.join(', ')}`
-      );
+    const safeFiles = validateStagePaths(files, projectRoot, s.blockedStagePatterns);
+    if (typeof message !== 'string' || !message.trim()) {
+      throw new Error('A non-empty commit message is required.');
     }
     const branch = await getCurrentBranch();
     if (s.protectedBranches.includes(branch)) {
       throw new Error(`Refusing to commit directly to protected branch "${branch}".`);
     }
-    await runGit(['add', '--', ...files]);
+    assertGates(config, projectRoot, 'commit', { currentBranch: branch });
+    // --literal-pathspecs: git must treat every path literally (no glob / pathspec-magic expansion).
+    await runGit(['--literal-pathspecs', 'add', '--', ...safeFiles]);
     const commitRes = await runGit(['commit', '-m', message]);
     const sha = (await runGit(['rev-parse', '--short', 'HEAD'])).stdout.trim();
-    return { committed: true, branch, sha, files, output: commitRes.stdout };
+    return { committed: true, branch, sha, files: safeFiles, output: commitRes.stdout };
   }
 );
 
@@ -547,7 +543,9 @@ server.registerTool(
     if (s.protectedBranches.includes(target)) {
       throw new Error(`Refusing to push directly to protected branch "${target}".`);
     }
-    const res = await runGit(['push', '-u', s.remoteName, target]);
+    assertGates(config, projectRoot, 'pr', { currentBranch: target });
+    // Explicit refspec so only the named local branch is pushed (never "matching" / all refs).
+    const res = await runGit(['push', '-u', s.remoteName, `refs/heads/${target}:refs/heads/${target}`]);
     return {
       pushed: true,
       remote: s.remoteName,
@@ -598,6 +596,7 @@ server.registerTool(
     if (source === target) {
       throw new Error(`sourceBranch and targetBranch cannot both be "${source}".`);
     }
+    assertGates(config, projectRoot, 'pr', { currentBranch: source });
 
     // Ensure dynamic promotion target branch exists on remote before opening PR
     let createdTargetBranch = false;
@@ -693,5 +692,24 @@ server.registerTool(
     });
   }
 );
+
+// Annotations let MCP clients (VS Code Copilot etc.) prompt the human before risky tools run.
+// Do NOT enable "auto-approve" for the destructive / open-world tools below.
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+server.setAnnotations({
+  git_get_config: READ_ONLY,
+  git_whoami: READ_ONLY,
+  git_status: READ_ONLY,
+  git_list_branches: READ_ONLY,
+  git_resolve_branch_names: READ_ONLY,
+  git_diff: READ_ONLY,
+  git_log: READ_ONLY,
+  git_list_pull_requests: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+  git_pull_branch: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  git_create_feature_branch: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  git_stage_and_commit: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  git_push_branch: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+  git_create_pull_request: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+});
 
 server.start();

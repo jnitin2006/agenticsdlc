@@ -92,13 +92,13 @@
         },
         "lowercaseBranchNames": { "type": "boolean" },
         "slugMaxLength": { "type": "integer", "minimum": 10, "maximum": 120 },
-        "protectedBranches": { "type": "array", "items": { "type": "string" } },
+        "protectedBranches": { "type": "array", "items": { "type": "string" }, "description": "Branches that can never be committed/pushed to directly. These are ADDED to a built-in baseline (master, main, production, prod, release); the baseline cannot be removed." },
         "featureBranchTemplate": { "type": "string", "description": "Template supporting {branchType}, {jiraId}, {jiraIdLower}, {projectKey}, {projectKeyLower}, {issueNumber}, {slug}, {issueType}, {fixVersion}, {release}, {env}, {date}, {year}, {month}, {user}, {gitUser}." },
         "commitMessageTemplate": { "type": "string" },
         "prTitleTemplate": { "type": "string" },
-        "allowForcePush": { "type": "boolean" },
-        "autoStageAll": { "type": "boolean" },
-        "blockedStagePatterns": { "type": "array", "items": { "type": "string" } }
+        "allowForcePush": { "type": "boolean", "description": "Informational policy flag; the git tools never force-push. validate_config.py warns if set to true." },
+        "autoStageAll": { "type": "boolean", "description": "Agent-level policy: keep false. git_stage_and_commit always requires an explicit file list." },
+        "blockedStagePatterns": { "type": "array", "items": { "type": "string" }, "description": "File patterns that can never be staged. These are ADDED to a built-in baseline (.env, *.pem, *.key, *.jks, *.p12, id_rsa*, secrets*.json, ...); the baseline cannot be removed." }
       }
     },
     "jira": {
@@ -117,7 +117,9 @@
         "transitions": { "type": "object" },
         "autoTransitionOnStart": { "type": "boolean" },
         "autoTransitionOnPr": { "type": "boolean" },
-        "autoCommentChangeLog": { "type": "boolean" }
+        "autoCommentChangeLog": { "type": "boolean" },
+        "allowedProjectKeys": { "type": "array", "items": { "type": "string" }, "description": "Jira projects the tools may read/write. Empty = fall back to projectKey; if both are empty, any project is allowed." },
+        "updatableFields": { "type": "array", "items": { "type": "string" }, "default": ["summary", "description", "labels"], "description": "Fields jira_update_issue may change." }
       }
     },
     "workflow": {
@@ -129,7 +131,9 @@
         "requireChangesApprovalBeforePr": { "type": "boolean" },
         "preferReuseBeforeNew": { "type": "boolean" },
         "stateFilePath": { "type": "string" },
-        "enforceSecurityGate": { "type": "boolean" }
+        "enforceSecurityGate": { "type": "boolean", "description": "Agent-level rule: run the security audit before asking for Changes OK." },
+        "enforceGatesInTools": { "type": "boolean", "default": true, "description": "When true, the git MCP tools refuse to branch/commit/push/open a PR until the matching approvedGates are recorded in the state file for the current branch." },
+        "auditLogPath": { "type": "string", "default": ".sdlc/logs/audit.jsonl", "description": "Append-only JSONL audit log of every MCP tool call (must stay inside the project root; override location with SDLC_AUDIT_LOG)." }
       }
     },
     "security": {
