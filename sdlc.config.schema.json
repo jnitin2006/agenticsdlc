@@ -24,7 +24,7 @@
         "featureBranchTemplate": { "type": "string", "description": "Feature branch name template. Tokens: {branchType}, {jiraId}, {jiraIdLower}, {projectKey}, {projectKeyLower}, {issueNumber}, {slug}, {issueType}, {fixVersion}, {release}, {env}, {user}, {gitUser}, {date}, {dateIso}, {time}, {year}, {month}, {day}." },
         "lowercaseBranchNames": { "type": "boolean", "default": true },
         "slugMaxLength": { "type": "integer", "minimum": 10, "maximum": 120, "default": 48 },
-        "branchTypeMap": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional Jira issueType -> {branchType} map. Default: Bug/Defect -> bugfix, Hotfix -> hotfix, everything else -> feature." },
+        "branchTypeMap": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional Jira issueType -> {branchType} map (case-insensitive), with an optional \"default\" key. Without a map every issue type becomes 'feature'. Example: {\"Story\": \"feature\", \"Bug\": \"bugfix\", \"Task\": \"chore\", \"default\": \"feature\"}." },
         "featureTarget": { "type": "string", "description": "Stage (name or branch) that feature-branch PRs target. Defaults to the first stage. Cannot be a release stage." },
         "stages": {
           "type": "array",

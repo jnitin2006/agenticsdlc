@@ -27,7 +27,7 @@ param(
     [ValidateSet('NoTestRun', 'RunSpecifiedTests', 'RunLocalTests', 'RunAllTestsInOrg')]
     [string]$ReleaseTestLevel,
     [string]$FeatureBranchTemplate,
-    [string]$ReleaseBranchTemplate = 'release/{targetBranch}-{date}-{time}',
+    [string]$ReleaseBranchTemplate = 'release/{source}-{target}-{dateIso}-{time}',
     [ValidateSet('auto', 'github', 'gitlab', 'bitbucket', 'bitbucket-server', 'azure-devops', 'generic')]
     [string]$GitProvider = 'auto',
     [ValidateSet('cloud', 'server', 'datacenter')]

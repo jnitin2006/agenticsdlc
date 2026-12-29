@@ -247,8 +247,8 @@ pwsh -File scripts/Initialize-SDLC.ps1 `
 | `-TargetTestLevel` | Apex test level for that first stage's org (needs `-TargetOrgAlias`) | `salesforce.testLevel` |
 | `-ReleaseOrgAlias` | Org of the release stage (the base branch) | empty |
 | `-ReleaseTestLevel` | Apex test level for the release org (needs `-ReleaseOrgAlias`) | `salesforce.testLevel` |
-| `-FeatureBranchTemplate` | Feature branch naming pattern | preset value |
-| `-ReleaseBranchTemplate` | Release branch naming pattern | `release/{targetBranch}-{date}-{time}` |
+| `-FeatureBranchTemplate` | Feature branch naming pattern | preset value (`{branchType}/{jiraId}-{slug}`) |
+| `-ReleaseBranchTemplate` | Release branch naming pattern | `release/{source}-{target}-{dateIso}-{time}` |
 | `-GitProvider` | `auto`, `github`, `gitlab`, `bitbucket`, `bitbucket-server`, `azure-devops`, `generic` | `auto` |
 | `-JiraDeploymentType` | `cloud`, `server` or `datacenter` | `cloud` |
 | `-JiraAuthType` | `auto`, `basic` or `bearer` | `auto` |
@@ -266,6 +266,8 @@ The two presets differ only in mode, default test level and coverage target:
 | `project.mode` | `brownfield` (reuse first, smallest safe change) | `greenfield` (clean new architecture) |
 | `salesforce.testLevel` | `RunSpecifiedTests` | `RunLocalTests` |
 | `salesforce.minimumCodeCoverage` | `85` | `90` |
+
+Both presets use the same branch naming: `{branchType}/{jiraId}-{slug}` for feature branches and `release/{source}-{target}-{dateIso}-{time}` for release branches. The presets are only starting templates; the agent reads only `sdlc.config.json`. See [Which configuration files to change](#which-configuration-files-to-change).
 
 ### Option 2 — Edit the file by hand
 
@@ -313,7 +315,7 @@ The kit already refuses to commit or push directly to stage branches. Branch pro
   python3 scripts/validate_config.py
   ```
 
-- **Code owners:** [`.github/CODEOWNERS`](../.github/CODEOWNERS) makes the settings file, MCP servers, scripts, agents and workflows need review from a trusted owner. Replace the placeholder owner with your platform or security team, then turn on "Require review from Code Owners" in branch protection.
+- **Code owners:** [`.github/CODEOWNERS`](../.github/CODEOWNERS) makes the settings file, MCP servers, scripts, agents and workflows need review from a trusted owner. Replace the owner in it (`@jnitin2006`) with your platform or security team, then turn on "Require review from Code Owners" in branch protection.
 
 ## B6. Commit the kit
 
@@ -555,6 +557,42 @@ Neither command ever shows your token. You are ready to run your first story: ty
 - The file is listed in `.github/CODEOWNERS`. Changes need review by an owner, because the file controls the guardrails.
 - **Restart the MCP servers** after editing it.
 
+### Which configuration files to change
+
+The kit ships three configuration files, but **only one of them controls what the agent does**:
+
+| File | Role | Real impact at run time? | Who changes it, and when |
+|------|------|--------------------------|--------------------------|
+| [`sdlc.config.json`](../sdlc.config.json) | The **live** settings for this project | **Yes.** It is the only file read by the agents, both MCP servers, the scripts and the checker. | **Change this one.** The tech lead edits it (through a reviewed PR) to add or remove stages, orgs, test levels, naming and Jira settings. |
+| [`config/presets/brownfield.sdlc.config.json`](../config/presets/brownfield.sdlc.config.json) | Starting **template** for an existing org | **No.** Only [`Initialize-SDLC.ps1`](../scripts/Initialize-SDLC.ps1) reads it, and only when it is run with `-Mode brownfield`. | **Normally leave it alone.** Change it only to alter the company-wide defaults that every *new* setup starts from. |
+| [`config/presets/greenfield.sdlc.config.json`](../config/presets/greenfield.sdlc.config.json) | Starting **template** for a new org | **No.** Only read by `Initialize-SDLC.ps1 -Mode greenfield`. | Same as the brownfield preset. |
+
+Related files you **do not** edit:
+
+| File | Why not |
+|------|---------|
+| [`sdlc.config.schema.json`](../sdlc.config.schema.json) | It describes the allowed fields for VS Code help and checks. It only changes when the kit itself gains a new setting. |
+| `sdlc.config.json.bak` | A backup the wizard writes before it overwrites `sdlc.config.json`. It is git-ignored and has no effect. Copy values back from it if needed, then delete it. |
+
+**Why three files?** The two presets let any team start correctly with one command. Brownfield and greenfield need different defaults:
+
+| Setting | Brownfield | Greenfield |
+|---------|------------|------------|
+| `project.mode` | `brownfield` | `greenfield` |
+| `salesforce.testLevel` | `RunSpecifiedTests` | `RunLocalTests` |
+| `salesforce.minimumCodeCoverage` | `85` | `90` |
+
+The wizard copies one preset, applies your answers (project name, branches, orgs, test levels, naming, Jira) and writes the result to `sdlc.config.json`. After that the presets play no part. It is therefore normal for `sdlc.config.json` to differ from the presets: it holds your project's own orgs, test levels and hand edits.
+
+Both presets use the same branch naming as this repository's `sdlc.config.json`:
+
+- Feature branches: `{branchType}/{jiraId}-{slug}` with the Story → `feature`, Bug → `bugfix`, Task → `chore` mapping, `slugMaxLength` 30.
+- Release branches: `release/{source}-{target}-{dateIso}-{time}`.
+
+If you change the naming standard, change it in `sdlc.config.json` **and** in both presets, plus the `-ReleaseBranchTemplate` default in `Initialize-SDLC.ps1`. Otherwise, re-running the wizard brings back the old names.
+
+> **Re-running the wizard replaces `sdlc.config.json`.** It rebuilds the file from a preset, so hand edits such as extra stages, per-stage orgs and test levels are lost. Only the `.bak` copy keeps them, and `-Force` skips that backup. To change an existing project, edit `sdlc.config.json` directly instead.
+
 In the tables below, **Enforced** means program code blocks anything that breaks the setting. **Guidance** means the agents follow it, backed by your reviews and CI.
 
 ## D2. `project`
@@ -576,7 +614,7 @@ The pipeline says where feature branches start, where their Pull Requests go, wh
 | `featureBranchTemplate` | text | `{branchType}/{jiraId}-{slug}` | Naming pattern for feature branches. See [tokens](#branch-name-tokens). |
 | `lowercaseBranchNames` | true/false | `true` if left out (the presets set `false`) | `true` turns generated names into lower case (`CRM` → `crm`). |
 | `slugMaxLength` | number 10–120 | `48` | Longest length of the `{slug}` token (the shortened story title). |
-| `branchTypeMap` | object | Bug/Defect → `bugfix`, Hotfix → `hotfix`, anything else → `feature` | Maps the Jira issue type to the `{branchType}` token, for example `{ "Story": "feature", "Bug": "fix" }`. |
+| `branchTypeMap` | object | `{ "default": "feature" }` (every issue type → `feature`); presets use Story → `feature`, Bug → `bugfix`, Task → `chore` | Maps the Jira issue type to the `{branchType}` token, for example `{ "Story": "feature", "Bug": "fix" }`. |
 | `featureTarget` | stage name or branch | the first stage | The stage that feature-branch PRs go into. It **cannot** be a release stage. |
 | `stages` | list (required, at least one) | — | The ordered stages. See below. |
 
@@ -773,8 +811,8 @@ This example adds a **UAT** environment between `qa` and `main`. The flow become
 ```mermaid
 flowchart LR
     F[feature branch] -- PR --> Q[(qa<br/>no org)]
-    Q -. cherry-pick .-> RU[release/uat/...] -- PR --> U[(uat<br/>org: uat_sandbox)]
-    U -. cherry-pick .-> RM[release/main/...] -- PR --> M[(main<br/>org: demo_sf_dev)]
+    Q -. cherry-pick .-> RU[release/qa-uat-...] -- PR --> U[(uat<br/>org: uat_sandbox)]
+    U -. cherry-pick .-> RM[release/uat-main-...] -- PR --> M[(main<br/>org: demo_sf_dev)]
 ```
 
 **Step 1 — Create the Git branch.** Create `uat` on the Git host, usually from `main`:
@@ -792,7 +830,7 @@ Turn on branch protection for `uat` ([B4](#b4-create-the-pipeline-branches-and-p
 sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
 ```
 
-**Step 3 — Add the stage to `sdlc.config.json`.** Put it in the right place in the list (order matters: by default a release stage cherry-picks from the stage **before** it). Because there are now two release stages, give each its **own** fixed start in `branchTemplate` (or give both the shared template `release/{source}-{target}-{dateIso}-{time}`, which fills in the stage names):
+**Step 3 — Add the stage to `sdlc.config.json`.** Put it in the right place in the list (order matters: by default a release stage cherry-picks from the stage **before** it). Because there are now two release stages, use the project standard `release/{source}-{target}-{dateIso}-{time}`. It fills in the stage names, so each release stage gets its own fixed start (`release/qa-uat-`, `release/uat-main-`). If you write your own templates, each release stage must have a different fixed start:
 
 ```json
 "stages": [
@@ -806,7 +844,7 @@ sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
       "type": "release",
       "createFrom": "uat",
       "cherryPickFrom": "qa",
-      "branchTemplate": "release/uat/{date}-{time}"
+      "branchTemplate": "release/{source}-{target}-{dateIso}-{time}"
     }
   },
   {
@@ -818,7 +856,7 @@ sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
       "type": "release",
       "createFrom": "main",
       "cherryPickFrom": "uat",
-      "branchTemplate": "release/main/{date}-{time}"
+      "branchTemplate": "release/{source}-{target}-{dateIso}-{time}"
     }
   }
 ]
@@ -830,7 +868,7 @@ Notice that `main` now cherry-picks from `uat` instead of `qa`.
 
 **Step 5 — Validate, merge and restart** as in [E1](#e1-before-you-change-the-pipeline).
 
-**Step 6 — Try it.** Run `/sdlc-release` and choose the `uat` stage. The preview shows the commits waiting in `qa` and the branch name, for example `release/uat/20250601-0905`.
+**Step 6 — Try it.** Run `/sdlc-release` and choose the `uat` stage. The preview shows the commits waiting in `qa` and the branch name, for example `release/qa-uat-2026-12-29-1722`.
 
 **Other ways to add an environment:**
 
@@ -842,7 +880,7 @@ Notice that `main` now cherry-picks from `uat` instead of `qa`.
 
 This example removes the `uat` stage added in E2 again.
 
-**Step 1 — Finish work in flight.** Merge or close every open Pull Request into `uat` and from `release/uat/...` branches.
+**Step 1 — Finish work in flight.** Merge or close every open Pull Request into `uat` and from `release/qa-uat-...` branches.
 
 **Step 2 — Remove the stage from `sdlc.config.json`.** Delete its whole `{ ... }` entry from `pipeline.stages`.
 
@@ -939,6 +977,8 @@ All verify script options:
 | Start feature branches from another branch | `pipeline.baseBranch` |
 | Send feature PRs to another stage | `pipeline.featureTarget` (must not be a release stage) |
 | Change feature branch names | `pipeline.featureBranchTemplate`, for example `{branchType}/{jiraId}-{slug}` → `feature/CRM-123-add-account-rating` |
+| Use a different prefix per Jira issue type (`feature/`, `bugfix/`, `chore/`) | `pipeline.branchTypeMap` |
+| Make the title part of the name shorter or longer | `pipeline.slugMaxLength` |
 | Keep or drop capital letters | `pipeline.lowercaseBranchNames` |
 | Change release branch names | that stage's `promoteVia.branchTemplate` (keep a fixed start such as `release/`) |
 | Rename a stage branch | Create the new branch on the Git host, change the stage's `branch` and every `createFrom`/`cherryPickFrom`/`featureTarget`/`baseBranch` that used the old name, update CI and branch protection, then follow [E1](#e1-before-you-change-the-pipeline). |
@@ -982,6 +1022,38 @@ Ask the agent to preview names before anything is created: *"Run `git_resolve_br
   ]
 }
 ```
+
+**Four environments, cherry-pick releases only into UAT and production** (orgs `xdev → xqa → xuat → production`, branches `bdev → bqa → buat → main`):
+
+```json
+"pipeline": {
+  "baseBranch": "main",
+  "featureBranchTemplate": "{branchType}/{jiraId}-{slug}",
+  "branchTypeMap": { "Story": "feature", "Bug": "bugfix", "Task": "chore", "default": "feature" },
+  "slugMaxLength": 30,
+  "lowercaseBranchNames": false,
+  "featureTarget": "dev",
+  "stages": [
+    { "name": "dev",  "branch": "bdev", "orgAlias": "xdev", "testLevel": "RunSpecifiedTests" },
+    { "name": "qa",   "branch": "bqa",  "orgAlias": "xqa",  "testLevel": "RunLocalTests" },
+    { "name": "uat",  "branch": "buat", "orgAlias": "xuat", "testLevel": "RunLocalTests",
+      "promoteVia": { "type": "release", "createFrom": "buat", "cherryPickFrom": "qa",
+                      "branchTemplate": "release/{source}-{target}-{dateIso}-{time}" } },
+    { "name": "prod", "branch": "main", "orgAlias": "",
+      "promoteVia": { "type": "release", "createFrom": "main", "cherryPickFrom": "uat",
+                      "branchTemplate": "release/{source}-{target}-{dateIso}-{time}" } }
+  ]
+}
+```
+
+| Step | Branch | PR into | Deployed first to |
+|------|--------|---------|-------------------|
+| Story | `feature/CRM-1234-add-account-rating` | `bdev`, then (same branch) `bqa` | `xdev`, then `xqa` |
+| Bug | `bugfix/CRM-1250-fix-null-on-save` | `bdev`, then `bqa` | `xdev`, then `xqa` |
+| QA → UAT (`/sdlc-release uat`) | `release/qa-uat-2026-12-29-1722` | `buat` | `xuat` |
+| UAT → production (`/sdlc-release prod`) | `release/uat-prod-2026-12-29-1722` | `main` | none (production alias stays in `protectedOrgAliases`; deploy it through your release process) |
+
+Feature branches can never open a PR straight into `buat` or `main`; those stages only accept their own release branches.
 
 ---
 

@@ -7,7 +7,7 @@ The [project constitution](../AGENTS.md) applies to every task. If it isn't alre
 ## 1. Always Read Configuration First
 Before starting any task, read `sdlc.config.json` in the repository root. It is the single source of truth for:
 - `project.mode`: `brownfield` (existing org/repo — reuse-first, minimal blast radius) or `greenfield` (new org/repo — architecture scaffolding, clean conventions)
-- `pipeline`: `baseBranch` (feature branches are cut from it), `featureBranchTemplate`, `featureTarget` (where feature PRs go) and the ordered `stages` — each stage has a Git `branch`, an optional Salesforce `orgAlias` (empty = no org), `requireDeploy` (defaults to true when an org is set), an optional `testLevel` (Apex test level for that org; defaults to `salesforce.testLevel`) and an optional `promoteVia` release-branch rule (`createFrom`, `cherryPickFrom`, `branchTemplate`). Stage branches are always protected and are the only allowed PR targets.
+- `pipeline`: `baseBranch` (feature branches are cut from it), `featureBranchTemplate` (with `branchTypeMap` mapping the Jira issue type to `{branchType}`, `slugMaxLength` and `lowercaseBranchNames`), `featureTarget` (where feature PRs go) and the ordered `stages` — each stage has a Git `branch`, an optional Salesforce `orgAlias` (empty = no org), `requireDeploy` (defaults to true when an org is set), an optional `testLevel` (Apex test level for that org; defaults to `salesforce.testLevel`) and an optional `promoteVia` release-branch rule (`createFrom`, `cherryPickFrom`, `branchTemplate`). Stage branches are always protected and are the only allowed PR targets.
 - `salesforce`: API version, source paths, protected org aliases, test level, minimum code coverage, Code Analyzer settings
 - `git`: provider, remote, commit/PR templates (optional extra `protectedBranches` / `blockedStagePatterns`)
 - `jira`: deployment type, project key, AC fields, comment prefixes
@@ -16,7 +16,7 @@ Before starting any task, read `sdlc.config.json` in the repository root. It is 
 Never hardcode org aliases, URLs, credentials, record IDs, or project keys. Read them from `sdlc.config.json` or MCP tool outputs.
 
 ## 2. Mandatory End-to-End SDLC Flow (Human-in-the-Loop)
-When executing a JIRA story, strictly follow this state machine and **STOP at every decision gate**:
+When executing a JIRA story, strictly follow this state machine and **STOP at every decision gate**. (The 12 actions below are the same as Steps 1–17 used by the agents, prompts and docs, where the four gates are Steps 4, 7, 11 and 16: action 1 = Steps 1–2, 2 = 3, 3 = 5, 4 = 6, 5 = 8, 6 = 9, 7 = 10, 8 = 12, 9 = 13, 10 = 14, 11 = 15, 12 = 17.)
 
 1. **Read JIRA Story** (`jira_get_issue`) → Analyse requirements & Acceptance Criteria vs existing org/repo code.
 2. **List Doubts** (or explicitly confirm "No open questions").
