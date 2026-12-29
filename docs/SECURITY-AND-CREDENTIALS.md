@@ -23,7 +23,7 @@
 - Validates all branch/remote/ref names against safe Git ref patterns.
 - Strips embedded credentials from remote URLs before displaying or returning them.
 - **Blocks staging** of files matching the built-in secret baseline (`.env`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.jks`, `id_rsa*`, `secrets*.json`, …) plus `git.blockedStagePatterns`.
-- **Blocks commits and pushes** to any branch listed in `git.protectedBranches` (added to a built-in baseline of `master`, `main`, `production`, `prod`, `release`).
+- **Blocks commits and pushes** to every pipeline stage branch and any branch listed in `git.protectedBranches` (added to a built-in baseline of `master`, `main`, `production`, `prod`, `release`).
 - Never force-pushes (the push tool always uses an explicit, non-forced refspec).
 
 ### Enterprise hardening (both servers)

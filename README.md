@@ -73,7 +73,7 @@ flowchart TD
         A9["13. Log to JIRA\n(Changes vs story)"]
         A10["14. Verify changes\n(Story, AC, org fit, security)"]
         A11["15. Show summary\n(Prompt Developer)"]
-        A12["17. Create PR\n(To promotion branch +\nlink PR on JIRA)"]
+        A12["17. Create PR\n(To featureTarget stage +\nlink PR on JIRA)"]
     end
 
     D1 --> A1 --> A2 --> Q1
@@ -295,7 +295,7 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 
 | Script | Runtime | Usage |
 |--------|---------|-------|
-| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` (backs up existing file), optional `.env`, and `.sdlc/` folders. Builds the `pipeline` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`) and a release stage for the base branch (`-ReleaseOrgAlias`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
+| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` (backs up existing file), optional `.env`, and `.sdlc/` folders. Builds the `pipeline` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`, `-TargetTestLevel`) and a release stage for the base branch (`-ReleaseOrgAlias`, `-ReleaseTestLevel`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
 | [`scripts/Test-SDLCSetup.ps1`](./scripts/Test-SDLCSetup.ps1) | PowerShell 7 | Verifies runtimes, `sdlc.config.json`, `.vscode/mcp.json`, skills/agents/prompts counts, **live stdio JSON-RPC handshakes** against `jira-mcp` & `git-mcp`, and `.env` git-ignore safety. |
 | [`scripts/Scan-SalesforceReuse.ps1`](./scripts/Scan-SalesforceReuse.ps1) | PowerShell 7 | Scans `salesforce.sourcePaths` for Apex (with role & sharing mode), Triggers (with sObject), LWC, Aura, Flows, Objects, Custom Metadata, Labels, Permission Sets/Groups, Named Credentials. Supports `-OutputFormat markdown\|json` and `-OutFile`. |
 | [`scripts/Invoke-SFVerify.ps1`](./scripts/Invoke-SFVerify.ps1) | PowerShell 7 | **Blocks protected orgs** (`salesforce.protectedOrgAliases`). Uses the org of the pipeline stage given by `-TargetBranch` (default `featureTarget`; no org = dry-run SKIPPED). Runs `sf project deploy start --dry-run` + tests + optional `sf code-analyzer run`; `-Deploy` performs the real deploy and records it (with a source fingerprint) for the deploy-before-commit check. Supports `-TargetBranch`, `-TargetOrgAlias`, `-TestClasses`, `-SourceDir`, `-Deploy`, `-SkipCodeAnalyzer`, `-SkipDeployDryRun`. |
