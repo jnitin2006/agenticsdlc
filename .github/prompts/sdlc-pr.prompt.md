@@ -1,5 +1,5 @@
 ---
-description: Stage approved files, commit, push feature branch, create PR to next branch, and post PR link to JIRA.
+description: Deploy if required, stage approved files, commit (after developer confirmation), push feature branch, create PR to the pipeline featureTarget stage, and post PR link to JIRA.
 agent: sf-sdlc-orchestrator
 ---
 Execute Step 17 of the SDLC flow for JIRA ID `${input:jiraId:Enter JIRA ID}`:

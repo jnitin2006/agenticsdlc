@@ -73,7 +73,7 @@ flowchart TD
         A9["13. Log to JIRA\n(Changes vs story)"]
         A10["14. Verify changes\n(Story, AC, org fit, security)"]
         A11["15. Show summary\n(Prompt Developer)"]
-        A12["17. Create PR\n(To promotion branch +\nlink PR on JIRA)"]
+        A12["17. Create PR\n(To featureTarget stage +\nlink PR on JIRA)"]
     end
 
     D1 --> A1 --> A2 --> Q1
@@ -180,7 +180,7 @@ my-salesforce-project/
 │   ├── shared/                    # stdio runtime, config loader, HTTP client, host allow-list, gates, fingerprint
 │   ├── jira-mcp/                  # 10 Jira tools
 │   └── git-mcp/                   # 15 Git/PR tools, pipeline, branch templates, safety, providers
-├── config/presets/                # brownfield / greenfield starting configs
+├── config/presets/                # brownfield / greenfield starting configs (read only by the setup wizard)
 ├── templates/                     # 5 output templates (doubts, plan, change log, verification, PR)
 ├── scripts/                       # Initialize, Test, Scan, Invoke-SFVerify (.ps1) + validate_config.py
 ├── tests/                         # node --test unit tests
@@ -239,6 +239,20 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 | `git_create_release_branch` | **Needs the release gate** with the exact approved commit list. Cuts the release branch from `createFrom` and cherry-picks (`-x`) in order; a conflict rolls everything back |
 | `git_list_pull_requests` | Lists PRs/MRs to check for duplicates or status |
 
+### Server Modules (for maintainers)
+| File | Responsibility |
+|------|----------------|
+| [`shared/mcp-server.js`](./mcp-servers/shared/mcp-server.js) | stdio JSON-RPC runtime, tool registry, secret redaction, JSONL audit log |
+| [`shared/config-loader.js`](./mcp-servers/shared/config-loader.js) | Reads `sdlc.config.json` and the project-root `.env` (never overrides variables already set) |
+| [`shared/http-client.js`](./mcp-servers/shared/http-client.js) · [`shared/net-policy.js`](./mcp-servers/shared/net-policy.js) | HTTPS client (timeouts, 5 MB cap, safe redirects) and the host allow-list |
+| [`shared/gates.js`](./mcp-servers/shared/gates.js) | Approval-gate, release-gate and deploy-before-commit checks against the state file |
+| [`shared/source-fingerprint.js`](./mcp-servers/shared/source-fingerprint.js) | Checksum of `salesforce.sourcePaths` used to prove that what is pushed is what was deployed |
+| [`jira-mcp/adf.js`](./mcp-servers/jira-mcp/adf.js) | Jira REST helpers: Cloud v3 (ADF ↔ text) and Server/Data Center v2 |
+| [`git-mcp/pipeline.js`](./mcp-servers/git-mcp/pipeline.js) | Validates and normalizes `pipeline`, PR-target rules, release-branch naming and stage lookup |
+| [`git-mcp/branch-template.js`](./mcp-servers/git-mcp/branch-template.js) | Feature-branch template rendering (`{branchType}`, `{jiraId}`, `{slug}`, …) and legacy promotion rules |
+| [`git-mcp/safety.js`](./mcp-servers/git-mcp/safety.js) | Non-removable protected-branch and blocked-file baselines, ref-name and path checks |
+| [`git-mcp/providers.js`](./mcp-servers/git-mcp/providers.js) | Remote-URL parsing and PR/MR adapters (GitHub, GitLab, Bitbucket Cloud/Server, Azure DevOps, generic) |
+
 ### Optional Environment Variable Overrides (`.env` or OS env)
 Full table: [Setup Guide D8](./docs/SETUP-GUIDE.md#d8-environment-variables). Proxy and company-certificate settings (`NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY` + `HTTPS_PROXY`) must be **OS environment variables** — see [Setup Guide C5](./docs/SETUP-GUIDE.md#c5-corporate-proxy-and-company-certificates).
 
@@ -295,7 +309,7 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 
 | Script | Runtime | Usage |
 |--------|---------|-------|
-| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` (backs up existing file), optional `.env`, and `.sdlc/` folders. Builds the `pipeline` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`) and a release stage for the base branch (`-ReleaseOrgAlias`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
+| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` from a [`config/presets/`](./config/presets) template (backs up the existing file); the presets are only read here, never by the agent. Also creates an optional `.env` and the `.sdlc/` folders. Builds the `pipeline` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`, `-TargetTestLevel`) and a release stage for the base branch (`-ReleaseOrgAlias`, `-ReleaseTestLevel`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
 | [`scripts/Test-SDLCSetup.ps1`](./scripts/Test-SDLCSetup.ps1) | PowerShell 7 | Verifies runtimes, `sdlc.config.json`, `.vscode/mcp.json`, skills/agents/prompts counts, **live stdio JSON-RPC handshakes** against `jira-mcp` & `git-mcp`, and `.env` git-ignore safety. |
 | [`scripts/Scan-SalesforceReuse.ps1`](./scripts/Scan-SalesforceReuse.ps1) | PowerShell 7 | Scans `salesforce.sourcePaths` for Apex (with role & sharing mode), Triggers (with sObject), LWC, Aura, Flows, Objects, Custom Metadata, Labels, Permission Sets/Groups, Named Credentials. Supports `-OutputFormat markdown\|json` and `-OutFile`. |
 | [`scripts/Invoke-SFVerify.ps1`](./scripts/Invoke-SFVerify.ps1) | PowerShell 7 | **Blocks protected orgs** (`salesforce.protectedOrgAliases`). Uses the org of the pipeline stage given by `-TargetBranch` (default `featureTarget`; no org = dry-run SKIPPED). Runs `sf project deploy start --dry-run` + tests + optional `sf code-analyzer run`; `-Deploy` performs the real deploy and records it (with a source fingerprint) for the deploy-before-commit check. Supports `-TargetBranch`, `-TargetOrgAlias`, `-TestClasses`, `-SourceDir`, `-Deploy`, `-SkipCodeAnalyzer`, `-SkipDeployDryRun`. |

@@ -11,7 +11,7 @@ Select **`@sf-sdlc-orchestrator`** in VS Code Copilot Chat (or use the `/sdlc-*`
 | 4 | **Developer Gate** | **Open questions?** | If **Yes**: ask agent to post doubts to Jira (or post manually), answer on Jira, re-prompt *"Answers updated on Jira, re-check SFDC-123"*. If **No**: reply with branch name to pull! |
 | 5–6 | Agent | *"No open questions. Pull branch `main`."* (or `/sdlc-branch`) | Calls `git_pull_branch`, reports HEAD delta, commits pulled, conflicts, and clean/dirty status |
 | 7 | **Developer Gate** | **Pull OK?** | If **No**: fix locally (stash/resolve), re-prompt to pull again. If **Yes**: confirm *"Pull OK, proceed."* |
-| 8–10 | Agent | *(automatic or `/sdlc-plan`)* | Creates feature branch from `pipeline.baseBranch`, runs `Scan-SalesforceReuse.ps1`, proposes reuse-before-new plan (`implementation-plan.md`) |
+| 8–10 | Agent | *(automatic or `/sdlc-plan`)* | Creates feature branch from `pipeline.baseBranch` (named from `pipeline.featureBranchTemplate`; the Jira issue type picks the prefix via `branchTypeMap`, e.g. Story → `feature/SFDC-123-add-account-rating`, Bug → `bugfix/…`, Task → `chore/…`), runs `Scan-SalesforceReuse.ps1`, proposes reuse-before-new plan (`implementation-plan.md`) |
 | 11 | **Developer Gate** | **Plan OK?** | If **No**: reply with adjustments (*"Reuse existing helper X instead of creating Y"*). If **Yes**: confirm *"Plan approved, develop story."* |
 | 12 | Agent | *(automatic or `/sdlc-develop`)* | Implements approved scope using matching domain & security skills, adds unit tests |
 | 13 | Agent | *(automatic)* | Posts structured implementation change log to Jira (`jira_add_comment`, category `changeLog`) |
