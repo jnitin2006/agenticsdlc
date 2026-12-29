@@ -6,10 +6,11 @@
     Generic, reusable setup script for VS Code + GitHub Copilot + no-Docker Jira/Git MCP servers.
     Supports interactive or parameterized configuration of sdlc.config.json and optional .env template.
 .EXAMPLE
-    pwsh -File scripts/Initialize-SDLC.ps1 -Mode brownfield -ProjectName "Acme CRM" -JiraBaseUrl "https://acme.atlassian.net" -BaseBranch main -TargetPrBranch qa -ReleaseOrgAlias demo_sf_dev
+    pwsh -File scripts/Initialize-SDLC.ps1 -Mode brownfield -ProjectName "Acme CRM" -JiraBaseUrl "https://acme.atlassian.net" -BaseBranch main -TargetPrBranch qa -ReleaseOrgAlias demo_sf_dev -ReleaseTestLevel RunLocalTests
 .NOTES
     Builds pipeline.stages: TargetPrBranch (feature PR stage, org = -TargetOrgAlias) and, when it differs from
     BaseBranch, a release stage for BaseBranch (org = -ReleaseOrgAlias) fed by cherry-picks from TargetPrBranch.
+    -TargetTestLevel / -ReleaseTestLevel set each stage's Apex test level (default: salesforce.testLevel).
 #>
 [CmdletBinding()]
 param(
@@ -21,6 +22,10 @@ param(
     [string]$BaseBranch,
     [string]$TargetPrBranch,
     [string]$ReleaseOrgAlias,
+    [ValidateSet('NoTestRun', 'RunSpecifiedTests', 'RunLocalTests', 'RunAllTestsInOrg')]
+    [string]$TargetTestLevel,
+    [ValidateSet('NoTestRun', 'RunSpecifiedTests', 'RunLocalTests', 'RunAllTestsInOrg')]
+    [string]$ReleaseTestLevel,
     [string]$FeatureBranchTemplate,
     [string]$ReleaseBranchTemplate = 'release/{targetBranch}-{date}-{time}',
     [ValidateSet('auto', 'github', 'gitlab', 'bitbucket', 'bitbucket-server', 'azure-devops', 'generic')]
@@ -82,18 +87,29 @@ $cfg.pipeline.baseBranch = $BaseBranch
 $cfg.pipeline.featureTarget = $TargetPrBranch
 if ($FeatureBranchTemplate) { $cfg.pipeline.featureBranchTemplate = $FeatureBranchTemplate }
 $stages = @([ordered]@{ name = $TargetPrBranch; branch = $TargetPrBranch; orgAlias = "$TargetOrgAlias" })
+if ($TargetTestLevel) {
+    if (-not $TargetOrgAlias) { throw '-TargetTestLevel needs -TargetOrgAlias (Apex tests run in an org).' }
+    $stages[0].testLevel = $TargetTestLevel
+}
 if ($TargetPrBranch -ne $BaseBranch) {
-    $stages += [ordered]@{
+    $releaseStage = [ordered]@{
         name      = $BaseBranch
         branch    = $BaseBranch
         orgAlias  = "$ReleaseOrgAlias"
-        promoteVia = [ordered]@{
-            type           = 'release'
-            createFrom     = $BaseBranch
-            cherryPickFrom = $TargetPrBranch
-            branchTemplate = $ReleaseBranchTemplate
-        }
     }
+    if ($ReleaseTestLevel) {
+        if (-not $ReleaseOrgAlias) { throw '-ReleaseTestLevel needs -ReleaseOrgAlias (Apex tests run in an org).' }
+        $releaseStage.testLevel = $ReleaseTestLevel
+    }
+    $releaseStage.promoteVia = [ordered]@{
+        type           = 'release'
+        createFrom     = $BaseBranch
+        cherryPickFrom = $TargetPrBranch
+        branchTemplate = $ReleaseBranchTemplate
+    }
+    $stages += $releaseStage
+} elseif ($ReleaseTestLevel) {
+    throw '-ReleaseTestLevel needs a release stage (TargetPrBranch different from BaseBranch).'
 }
 $cfg.pipeline.stages = $stages
 $cfg.jira.deploymentType = $JiraDeploymentType

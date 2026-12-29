@@ -807,6 +807,7 @@ server.registerTool(
       targetBranch: stage.branch,
       orgAlias: stage.orgAlias || '(none)',
       requireDeploy: stage.requireDeploy,
+      testLevel: stage.testLevel || '(none)',
       createFrom: stage.promoteVia.createFrom,
       cherryPickFrom: stage.promoteVia.cherryPickFrom,
       proposedBranch: renderReleaseBranch(stage, { lowercase: s.lowercaseBranchNames }),

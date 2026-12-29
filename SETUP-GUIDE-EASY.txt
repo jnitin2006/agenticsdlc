@@ -335,6 +335,12 @@ Optional: Put that exact alias name in "sdlc.config.json" as the "orgAlias"
 of the pipeline stage it belongs to, for example:
     { "name": "main", "branch": "main", "orgAlias": "my-dev-sandbox", ... }
 
+Optional: choose which Apex tests run when deploying to that org by adding
+"testLevel" to the same stage (NoTestRun, RunSpecifiedTests, RunLocalTests
+or RunAllTestsInOrg). Without it, the global "salesforce.testLevel" is used:
+    { "name": "main", "branch": "main", "orgAlias": "my-dev-sandbox",
+      "testLevel": "RunLocalTests", ... }
+
 
 --------------------------------------------------------------------------------
 STEP 6: RUN THE QUICK HEALTH CHECK

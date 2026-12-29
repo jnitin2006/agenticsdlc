@@ -44,6 +44,8 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
     [withStages([{ name: 'qa', branch: 'qa', requireDeploy: true }]), /no orgAlias/],
     [withStages(CONFIG.pipeline.stages, { featureTarget: 'main' }), /release stage/],
     [withStages(CONFIG.pipeline.stages, { featureTarget: 'uat' }), /does not match/],
+    [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /testLevel must be one of/],
+    [withStages([{ name: 'qa', branch: 'qa', testLevel: 'RunLocalTests' }]), /tests need an org/],
     [withStages([{ name: 'qa', branch: 'qa' }, { name: 'm', branch: 'm', promoteVia: { type: 'release', branchTemplate: '{date}' } }]), /fixed prefix/],
   ];
   for (const [cfg, re] of cases) assert.match(validatePipeline(cfg).join('; '), re);
@@ -113,6 +115,35 @@ test('deploy-before-commit: stage org deployment must match branch and source fi
   assert.throws(() => assertDeployment(CONFIG, makeProject({ deployment }), { ...args, branch: 'feature/OTHER' }), /from branch/);
   const qa = findStage(normalizePipeline(CONFIG), 'qa');
   assert.equal(assertDeployment(CONFIG, makeProject({}), { ...args, stage: qa }).enforced, false, 'no org = no deploy required');
+});
+
+test('per-stage Apex test level: inherits salesforce.testLevel and the deploy must meet it', () => {
+  delete process.env.SDLC_ENFORCE_GATES;
+  const cfg = {
+    ...CONFIG,
+    salesforce: { ...CONFIG.salesforce, testLevel: 'RunSpecifiedTests' },
+    pipeline: {
+      ...CONFIG.pipeline,
+      stages: [
+        { name: 'qa', branch: 'qa', orgAlias: 'demo_qa' },
+        { name: 'uat', branch: 'uat', orgAlias: 'demo_uat', testLevel: 'RunLocalTests' },
+        { name: 'dev', branch: 'dev', orgAlias: '' },
+      ],
+    },
+  };
+  assert.deepEqual(validatePipeline(cfg), []);
+  const p = normalizePipeline(cfg);
+  assert.equal(findStage(p, 'qa').testLevel, 'RunSpecifiedTests', 'falls back to salesforce.testLevel');
+  assert.equal(findStage(p, 'uat').testLevel, 'RunLocalTests');
+  assert.equal(findStage(p, 'dev').testLevel, '', 'no org = no test level');
+
+  const stage = findStage(p, 'uat');
+  const base = { stage: 'uat', orgAlias: 'demo_uat', sourceBranch: 'feature/X-1', status: 'Succeeded', fingerprint: 'abc' };
+  const args = { stage, branch: 'feature/X-1', fingerprint: 'abc' };
+  assert.throws(() => assertDeployment(cfg, makeProject({ deployment: { ...base, testLevel: 'RunSpecifiedTests' } }), args), /requires "RunLocalTests"/);
+  assert.throws(() => assertDeployment(cfg, makeProject({ deployment: base }), args), /\(unknown\)/);
+  assert.equal(assertDeployment(cfg, makeProject({ deployment: { ...base, testLevel: 'RunLocalTests' } }), args).enforced, true);
+  assert.equal(assertDeployment(cfg, makeProject({ deployment: { ...base, testLevel: 'RunAllTestsInOrg' } }), args).enforced, true, 'stronger level is accepted');
 });
 
 test('source fingerprint tracks working-tree content under sourcePaths only', () => {

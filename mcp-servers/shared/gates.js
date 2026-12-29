@@ -10,7 +10,8 @@
  * approvedGates.releaseApproved, tied to the exact cherry-pick list in state.release; it is
  * consumed when the release PR opens. When the destination stage has an orgAlias with
  * requireDeploy, assertDeployment() also demands a recorded successful deploy (state.deployment,
- * written by scripts/Invoke-SFVerify.ps1 -Deploy) whose source fingerprint matches the working tree.
+ * written by scripts/Invoke-SFVerify.ps1 -Deploy) whose source fingerprint matches the working tree
+ * and whose Apex test level is at least the stage testLevel.
  *
  * Honest limit: an agent that can edit files could still edit the state file. These checks stop
  * accidental / out-of-order actions and make forgery an explicit, auditable act; the real
@@ -43,6 +44,14 @@ const STAGE_REQUIREMENTS = Object.freeze({
   // Release branches are not tied to a story: one explicit approval of the exact commit list.
   release: [['releaseApproved', null]],
 });
+
+// Salesforce deploy test levels, weakest to strongest.
+const TEST_LEVELS = Object.freeze(['NoTestRun', 'RunSpecifiedTests', 'RunLocalTests', 'RunAllTestsInOrg']);
+
+function testLevelSatisfies(actual, required) {
+  const a = TEST_LEVELS.indexOf(actual);
+  return a !== -1 && a >= TEST_LEVELS.indexOf(required);
+}
 
 function gatesEnforced(config) {
   if (String(process.env.SDLC_ENFORCE_GATES || '').toLowerCase() === 'false') return false;
@@ -125,6 +134,9 @@ function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
   }
   if (d.sourceBranch !== branch) problems.push(`last deployment was from branch "${d.sourceBranch}"`);
   if (d.fingerprint !== fingerprint) problems.push('source files changed since the last deployment');
+  if (stage.testLevel && !testLevelSatisfies(d.testLevel, stage.testLevel)) {
+    problems.push(`last deployment ran Apex tests at "${d.testLevel || '(unknown)'}" but stage "${stage.name}" requires "${stage.testLevel}" or stronger`);
+  }
   if (problems.length) {
     throw new Error(`DEPLOY BLOCK (stage "${stage.name}"): ${problems.join('; ')}. ${hint}`);
   }
@@ -179,4 +191,6 @@ module.exports = {
   recordRelease,
   completeRelease,
   STAGE_REQUIREMENTS,
+  TEST_LEVELS,
+  testLevelSatisfies,
 };
