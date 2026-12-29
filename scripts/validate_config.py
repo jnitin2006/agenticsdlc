@@ -65,6 +65,59 @@ def check_config_semantics(errors: list[str]) -> None:
 
 
 TEST_LEVELS = ("NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg")
+DATE_TOKENS = ("date", "dateIso", "time", "year", "month", "day")
+
+
+def _lowercase_for(cfg: dict) -> bool:
+    p = cfg.get("pipeline") or {}
+    v = p["lowercaseBranchNames"] if "lowercaseBranchNames" in p else (cfg.get("git") or {}).get("lowercaseBranchNames")
+    return v is not False
+
+
+def _release_stage_tokens(stages: list, i: int) -> dict[str, str]:
+    """Mirrors releaseStageTokens() in pipeline.js: tokens that are fixed for a release stage."""
+    s = stages[i]
+    prev = stages[i - 1] if i > 0 and isinstance(stages[i - 1], dict) else {}
+    source_branch = str((s.get("promoteVia") or {}).get("cherryPickFrom") or prev.get("branch") or "").strip()
+    source_stage = next(
+        (o for o in stages if isinstance(o, dict) and str(o.get("branch") or "").strip() == source_branch), None
+    )
+    name = str(s.get("name") or "").strip()
+    return {
+        "target": name,
+        "stage": name,
+        "targetBranch": str(s.get("branch") or "").strip(),
+        "orgAlias": str(s.get("orgAlias") or "").strip(),
+        "source": str(source_stage.get("name")).strip() if source_stage else source_branch,
+        "sourceBranch": source_branch,
+    }
+
+
+def _sanitize_segment(value: str, lowercase: bool) -> str:
+    out = str(value or "").strip()
+    out = re.sub(r"\s+", "-", out)
+    out = re.sub(r"[~^:?*\[\\@{}\x00-\x1f]+", "-", out)
+    out = re.sub(r"\.{2,}", ".", out)
+    out = re.sub(r"/+", "/", out)
+    out = re.sub(r"-+", "-", out)
+    out = re.sub(r"^[-./]+|[-./]+$", "", out)
+    return out.lower() if lowercase else out
+
+
+def _release_prefix(template: str, tokens: dict[str, str], lowercase: bool) -> str:
+    """Mirrors computeReleasePrefix() in pipeline.js."""
+    filled = re.sub(r"\{([a-zA-Z0-9_]+)\}", lambda m: tokens.get(m.group(1), m.group(0)), template)
+    raw, sep, rest = filled.partition("{")
+    prefix = "/".join(seg for seg in (_sanitize_segment(x, lowercase) for x in raw.split("/")) if seg)
+    if not prefix:
+        return prefix
+    if raw.endswith("/"):
+        return prefix + "/"
+    nxt = re.match(r"([a-zA-Z0-9_]+)\}", rest) if sep else None
+    trailing = re.sub(r"-+", "-", re.sub(r"\.{2,}", ".", (re.search(r"[-.]+$", raw) or [""])[0]))
+    if trailing and nxt and nxt.group(1) in DATE_TOKENS:
+        prefix += trailing
+    return prefix
 
 
 def check_pipeline(cfg: dict, errors: list[str]) -> None:
@@ -113,13 +166,15 @@ def check_pipeline(cfg: dict, errors: list[str]) -> None:
             tpl = via.get("branchTemplate")
             if vtype == "release" and tpl is not None and not re.match(r"^[^{]+/", str(tpl)):
                 errors.append(f"{label}.promoteVia.branchTemplate must start with a fixed prefix folder, e.g. 'release/'")
-    # Release branches are matched to their stage by the fixed prefix, so prefixes must not overlap.
+    # Release branches are matched to their stage by the fixed prefix (stage tokens filled in), so
+    # prefixes must not overlap.
+    lowercase = _lowercase_for(cfg)
     prefixes: list[tuple[str, str]] = []
     for i, s in enumerate(stages):
         if not isinstance(s, dict) or (s.get("promoteVia") or {}).get("type") != "release":
             continue
         tpl = str(s["promoteVia"].get("branchTemplate") or "release/{targetBranch}-{date}-{time}")
-        prefix = tpl.split("{", 1)[0]
+        prefix = _release_prefix(tpl, _release_stage_tokens(stages, i), lowercase)
         clash = next((o for o in prefixes if o[1].startswith(prefix) or prefix.startswith(o[1])), None)
         if clash:
             errors.append(

@@ -18,7 +18,7 @@ param(
     [string]$Mode,
     [string]$ProjectName,
     [string]$TargetOrgAlias,
-    [string]$ApiVersion = '62.0',
+    [string]$ApiVersion = '67.0',
     [string]$BaseBranch,
     [string]$TargetPrBranch,
     [string]$ReleaseOrgAlias,

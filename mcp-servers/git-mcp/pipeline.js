@@ -14,13 +14,65 @@
  */
 'use strict';
 
-const { renderTemplate, formatDateTokens } = require('./branch-template');
+const { renderTemplate, formatDateTokens, sanitizeBranchSegment } = require('./branch-template');
 const { TEST_LEVELS } = require('../shared/gates');
 
 const DEFAULT_RELEASE_TEMPLATE = 'release/{targetBranch}-{date}-{time}';
+const DATE_TOKENS = ['date', 'dateIso', 'time', 'year', 'month', 'day'];
 
 function nonEmpty(v) {
   return typeof v === 'string' && v.trim() !== '';
+}
+
+/** Same rule as the Git MCP server: branch names are lower-cased unless lowercaseBranchNames is false. */
+function lowercaseFor(config = {}) {
+  const p = config.pipeline || {};
+  const v = p.lowercaseBranchNames !== undefined ? p.lowercaseBranchNames : config.git?.lowercaseBranchNames;
+  return v !== false;
+}
+
+/**
+ * Release-template tokens that are fixed for a stage (they never change between releases), so they
+ * form part of the release-branch prefix: {target}/{stage}, {targetBranch}, {orgAlias},
+ * {source} (stage name of cherryPickFrom, or the branch) and {sourceBranch}.
+ */
+function releaseStageTokens(rawStages, i) {
+  const s = rawStages[i];
+  const sourceBranch = String(s.promoteVia?.cherryPickFrom || rawStages[i - 1]?.branch || '').trim();
+  const sourceStage = rawStages.find((o) => o && String(o.branch || '').trim() === sourceBranch);
+  const name = String(s.name || '').trim();
+  return {
+    target: name,
+    stage: name,
+    targetBranch: String(s.branch || '').trim(),
+    orgAlias: String(s.orgAlias || '').trim(),
+    source: sourceStage ? String(sourceStage.name).trim() : sourceBranch,
+    sourceBranch,
+  };
+}
+
+/**
+ * Fixed start of every branch a release template produces: the stage tokens are filled in and the
+ * text is cut at the first remaining (date/time) token, then cleaned like a rendered branch name.
+ */
+function computeReleasePrefix(template, tokens, lowercase) {
+  const filled = String(template).replace(/\{([a-zA-Z0-9_]+)\}/g, (m, key) =>
+    Object.prototype.hasOwnProperty.call(tokens, key) ? String(tokens[key] ?? '') : m
+  );
+  const idx = filled.indexOf('{');
+  const raw = idx === -1 ? filled : filled.slice(0, idx);
+  let prefix = raw
+    .split('/')
+    .map((seg) => sanitizeBranchSegment(seg, lowercase))
+    .filter(Boolean)
+    .join('/');
+  if (!prefix) return prefix;
+  if (raw.endsWith('/')) return `${prefix}/`;
+  // A separator before a date/time token (never empty) survives in every rendered branch name.
+  const nextToken = idx === -1 ? '' : (filled.slice(idx).match(/^\{([a-zA-Z0-9_]+)\}/) || [])[1];
+  const trailing = (raw.match(/[-.]+$/) || [''])[0].replace(/\.{2,}/g, '.').replace(/-+/g, '-');
+  if (trailing && DATE_TOKENS.includes(nextToken)) prefix += trailing;
+  return prefix;
 }
 
 /** Returns a list of human-readable problems with config.pipeline (empty = valid or absent). */
@@ -69,13 +121,14 @@ function validatePipeline(config = {}) {
       }
     }
   });
-  // Release branches are matched to their stage by the fixed prefix, so prefixes must not overlap.
+  // Release branches are matched to their stage by the fixed prefix (stage tokens filled in), so
+  // prefixes must not overlap.
   const prefixes = [];
+  const lowercase = lowercaseFor(config);
   p.stages.forEach((s, i) => {
     if (!s || s.promoteVia?.type !== 'release') return;
     const tpl = String(s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE);
-    const idx = tpl.indexOf('{');
-    const prefix = idx === -1 ? tpl : tpl.slice(0, idx);
+    const prefix = computeReleasePrefix(tpl, releaseStageTokens(p.stages, i), lowercase);
     const clash = prefixes.find((o) => o.prefix.startsWith(prefix) || prefix.startsWith(o.prefix));
     if (clash) {
       errors.push(
@@ -114,11 +167,15 @@ function normalizePipeline(config = {}) {
       promoteVia: { type },
     };
     if (type === 'release') {
+      const tokens = releaseStageTokens(p.stages, i);
+      const branchTemplate = s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE;
       stage.promoteVia = {
         type,
-        branchTemplate: s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE,
+        branchTemplate,
         createFrom: s.promoteVia.createFrom || stage.branch,
         cherryPickFrom: s.promoteVia.cherryPickFrom || p.stages[i - 1].branch,
+        source: tokens.source,
+        prefix: computeReleasePrefix(branchTemplate, tokens, lowercaseFor(config)),
       };
     }
     return stage;
@@ -166,11 +223,9 @@ function findStage(pipeline, nameOrBranch) {
   return pipeline.stages.find((s) => s.name === key || s.branch === key) || null;
 }
 
-/** Fixed text before the first {token} of the release template, e.g. "release/". */
+/** Fixed start of the stage's release branches, e.g. "release/qa-main-" (set by normalizePipeline). */
 function releasePrefix(stage) {
-  const tpl = stage?.promoteVia?.branchTemplate || '';
-  const idx = tpl.indexOf('{');
-  return idx === -1 ? tpl : tpl.slice(0, idx);
+  return stage?.promoteVia?.prefix || '';
 }
 
 /** Release stage whose release-branch prefix matches `branch`, or null. */
@@ -189,7 +244,10 @@ function renderReleaseBranch(stage, { now, lowercase = false } = {}) {
     ...formatDateTokens(now ? new Date(now) : new Date()),
     targetBranch: stage.branch,
     stage: stage.name,
+    target: stage.name,
     orgAlias: stage.orgAlias,
+    source: stage.promoteVia.source,
+    sourceBranch: stage.promoteVia.cherryPickFrom,
   };
   return renderTemplate(stage.promoteVia.branchTemplate, vars, { lowercase, asBranch: true });
 }
