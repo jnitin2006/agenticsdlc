@@ -174,6 +174,7 @@ my-salesforce-project/
 │   ├── settings.json                       # Enables Copilot agents, skills, instructions, prompts, JSON schema
 │   └── extensions.json                     # Recommended VS Code extensions
 │
+├── AGENTS.md                               # Project constitution, loaded by Copilot agents
 ├── .github/
 │   ├── copilot-instructions.md             # Always-on global SDLC, flowchart & security rules
 │   ├── CODEOWNERS                          # Review ownership for config, MCP servers, scripts & agents (set your team!)
@@ -563,6 +564,12 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 ---
 
 ## 11. VS Code & GitHub Copilot Components
+
+### Project Constitution
+
+The root [`AGENTS.md`](./AGENTS.md) defines the rules for all agent work in this repository. Copilot discovers it automatically when you open the repository. The [Copilot instructions](./.github/copilot-instructions.md) point to it and retain the detailed SDLC workflow.
+
+To check discovery in VS Code, run **Chat: Open Customizations** and look for `AGENTS.md` under **Instructions**. Start a fresh chat to verify how the rules are applied. Agent instructions guide behavior; required approvals, CI, and branch protection remain the enforcement mechanisms.
 
 ### Custom Agents (`.github/agents/` — 6)
 | Agent | Role |

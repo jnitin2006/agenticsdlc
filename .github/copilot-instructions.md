@@ -2,6 +2,8 @@
 
 You are operating inside a **generic, configurable Salesforce Agentic SDLC** workspace running in VS Code with GitHub Copilot.
 
+The [project constitution](../AGENTS.md) applies to every task. If it isn't already loaded, read it after checking the configuration and before proceeding.
+
 ## 1. Always Read Configuration First
 Before starting any task, read `sdlc.config.json` in the repository root. It is the single source of truth for:
 - `project.mode`: `brownfield` (existing org/repo — reuse-first, minimal blast radius) or `greenfield` (new org/repo — architecture scaffolding, clean conventions)

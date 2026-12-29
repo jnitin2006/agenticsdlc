@@ -68,6 +68,7 @@ STEP 1: PUT THIS KIT IN YOUR PROJECT & OPEN IN VS CODE
     scripts\
     docs\
     tests\
+    AGENTS.md
     sdlc.config.json
     sdlc.config.schema.json
     .env.example
@@ -78,6 +79,7 @@ STEP 1: PUT THIS KIT IN YOUR PROJECT & OPEN IN VS CODE
   Note: if your project already has ".github\CODEOWNERS" or ".github\workflows\",
   MERGE the kit's lines/jobs into yours instead of overwriting them, and put your
   own team name in CODEOWNERS (the kit uses a placeholder).
+  If you already have an "AGENTS.md", merge the constitution into it.
 
 - When VS Code opens, look at the bottom-right corner. If it asks to install
   "Recommended Extensions", click YES / INSTALL.
@@ -129,6 +131,7 @@ AFTER (After copying this kit & running Initialize-SDLC.ps1):
   │   ├── settings.json               (turns on Copilot Agents, Skills & Prompts)
   │   └── extensions.json             (recommended VS Code extensions)
   │
+  ├── AGENTS.md                       (project constitution loaded by Copilot agents)
   ├── .github\
   │   ├── copilot-instructions.md     (main rules & flowchart Copilot always follows)
   │   ├── CODEOWNERS                  (who must review changes to settings & tools)
