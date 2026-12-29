@@ -24,7 +24,7 @@
 - Strips embedded credentials from remote URLs before displaying or returning them.
 - **Blocks staging** of files matching the built-in secret baseline (`.env`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `*.jks`, `id_rsa*`, `secrets*.json`, …) plus `git.blockedStagePatterns`.
 - **Blocks commits and pushes** to any branch listed in `git.protectedBranches` (added to a built-in baseline of `master`, `main`, `production`, `prod`, `release`).
-- Never force-pushes (the push tool uses an explicit refspec; `allowForcePush: false` is a policy flag that `validate_config.py` checks).
+- Never force-pushes (the push tool always uses an explicit, non-forced refspec).
 
 ### Enterprise hardening (both servers)
 - **Host allow-list:** tokens are only sent to well-known SaaS hosts (`api.github.com`, `github.com`, `gitlab.com`, `api.bitbucket.org`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `*.atlassian.net`). Self-hosted Jira/Git hosts must be added by the developer in `SDLC_ALLOWED_HOSTS` (git-ignored `.env`), **not** in `sdlc.config.json` (a PR could tamper with it). This applies in every credential mode because the servers always read `<project root>/.env`.
@@ -37,7 +37,7 @@
 - **Audit log:** every tool call (name, redacted/truncated arguments, outcome) is appended to `.sdlc/logs/audit.jsonl` (override with `SDLC_AUDIT_LOG` to a central location).
 - **`.env` is only read from the project root**, never from parent folders.
 - **Tests & CI:** `node --test tests/*.test.js` (zero dependencies) plus syntax and config validation run in `.github/workflows/ci.yml`. `.github/CODEOWNERS` protects the config, MCP servers, scripts and agent files — replace the placeholder owner with your team and enable "Require review from Code Owners".
-- **Agent-guided vs code-enforced:** the `security.*` toggles, `salesforce.namingConventions` and similar settings are enforced by agent instructions and the security reviewer, not by MCP code; see the table in the README (§8).
+- **Agent-guided vs code-enforced:** sharing, CRUD/FLS, Permission-Set-first and naming rules are enforced by agent instructions, skills and the security reviewer, not by MCP code. Branch routing, approval gates and deploy-before-commit (`pipeline` stages) are code-enforced by the Git MCP server; see the table in the README (§8).
 - **Known limits:** the state file is writable by the agent (gates are defense in depth, not the final authority); there is no central audit shipping (point `SDLC_AUDIT_LOG` at a collected location); and tokens are still user-scoped PATs unless your org provides short-lived credentials or a GitHub App.
 
 ### Salesforce CLI Safety (`scripts/Invoke-SFVerify.ps1`)
