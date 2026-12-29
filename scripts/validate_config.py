@@ -64,6 +64,9 @@ def check_config_semantics(errors: list[str]) -> None:
         check_pipeline(cfg, errors)
 
 
+TEST_LEVELS = ("NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg")
+
+
 def check_pipeline(cfg: dict, errors: list[str]) -> None:
     """Mirrors validatePipeline() in mcp-servers/git-mcp/pipeline.js."""
     p = cfg.get("pipeline")
@@ -95,6 +98,11 @@ def check_pipeline(cfg: dict, errors: list[str]) -> None:
             errors.append(f"{label}.orgAlias '{org}' is listed in salesforce.protectedOrgAliases")
         if s.get("requireDeploy") is True and not org:
             errors.append(f"{label}.requireDeploy is true but no orgAlias is set")
+        if "testLevel" in s:
+            if s["testLevel"] not in TEST_LEVELS:
+                errors.append(f"{label}.testLevel must be one of {', '.join(TEST_LEVELS)}")
+            elif not org:
+                errors.append(f"{label}.testLevel is set but no orgAlias is set (tests need an org)")
         via = s.get("promoteVia")
         if via is not None:
             vtype = (via or {}).get("type", "pr")

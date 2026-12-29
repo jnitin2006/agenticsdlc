@@ -3,7 +3,7 @@
  *
  *   pipeline.baseBranch            branch every feature branch is cut from
  *   pipeline.featureTarget         stage name that feature-branch PRs target
- *   pipeline.stages[]              ordered { name, branch, orgAlias, requireDeploy, promoteVia }
+ *   pipeline.stages[]              ordered { name, branch, orgAlias, requireDeploy, testLevel, promoteVia }
  *     promoteVia.type = "pr"       feature branches open PRs straight into the stage (default)
  *     promoteVia.type = "release"  a release branch is cut from createFrom, selected commits are
  *                                  cherry-picked from cherryPickFrom, and only that release branch
@@ -15,6 +15,7 @@
 'use strict';
 
 const { renderTemplate, formatDateTokens } = require('./branch-template');
+const { TEST_LEVELS } = require('../shared/gates');
 
 const DEFAULT_RELEASE_TEMPLATE = 'release/{targetBranch}-{date}-{time}';
 
@@ -51,6 +52,10 @@ function validatePipeline(config = {}) {
     }
     if (s.requireDeploy === true && !nonEmpty(s.orgAlias)) {
       errors.push(`${label}.requireDeploy is true but no orgAlias is set`);
+    }
+    if (s.testLevel !== undefined) {
+      if (!TEST_LEVELS.includes(s.testLevel)) errors.push(`${label}.testLevel must be one of ${TEST_LEVELS.join(', ')}`);
+      else if (!nonEmpty(s.orgAlias)) errors.push(`${label}.testLevel is set but no orgAlias is set (tests need an org)`);
     }
     const via = s.promoteVia;
     if (via !== undefined) {
@@ -89,6 +94,8 @@ function normalizePipeline(config = {}) {
       branch: s.branch.trim(),
       orgAlias,
       requireDeploy: s.requireDeploy !== undefined ? Boolean(s.requireDeploy) : Boolean(orgAlias),
+      // Apex test level for this stage org; falls back to salesforce.testLevel.
+      testLevel: orgAlias ? s.testLevel || config.salesforce?.testLevel || '' : '',
       promoteVia: { type },
     };
     if (type === 'release') {

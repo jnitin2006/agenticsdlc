@@ -5,6 +5,8 @@
 .DESCRIPTION
     The org is resolved from sdlc.config.json pipeline.stages (stage orgAlias) for -TargetBranch
     (default: pipeline.featureTarget). A stage without an org runs static checks only.
+    The Apex test level is the stage testLevel, else salesforce.testLevel (legacy configs without a
+    pipeline use RunSpecifiedTests when -TestClasses are given).
     -Deploy performs a REAL deployment to the stage org and, on success, records the deployed source
     fingerprint in the workflow state file; the git MCP tools require that record before commit/push
     for stages with requireDeploy. Protected org aliases (salesforce.protectedOrgAliases) are always refused.
@@ -59,14 +61,20 @@ if ($org -and (@($sf['protectedOrgAliases']) -contains $org)) {
 $sourcePaths = @($sf['sourcePaths'])
 $src = if ($SourceDir) { $SourceDir } else { $sourcePaths[0] }
 $minCov = [int]$sf['minimumCodeCoverage']
-$testLevel = if ($TestClasses.Count -gt 0) { 'RunSpecifiedTests' } else { $sf['testLevel'] }
+# Same rule as the git MCP deploy check: stage testLevel, else salesforce.testLevel.
+$testLevel = if ($stage -and $stage['testLevel']) { [string]$stage['testLevel'] } else { [string]$sf['testLevel'] }
+if (-not $stage -and $TestClasses.Count -gt 0) { $testLevel = 'RunSpecifiedTests' }
+if (-not $testLevel) { $testLevel = if ($TestClasses.Count -gt 0) { 'RunSpecifiedTests' } else { 'RunLocalTests' } }
+if ($TestClasses.Count -gt 0 -and $testLevel -ne 'RunSpecifiedTests') {
+    Write-Host "Configured test level is $testLevel; -TestClasses are not passed to the deploy." -ForegroundColor Yellow
+}
 if ($testLevel -eq 'RunSpecifiedTests' -and $TestClasses.Count -eq 0) {
     # The Salesforce CLI rejects RunSpecifiedTests without --tests.
     Write-Host "No -TestClasses given; using RunLocalTests instead of RunSpecifiedTests." -ForegroundColor Yellow
     $testLevel = 'RunLocalTests'
 }
 
-Write-Host "`n=== Salesforce Verification ($stageLabel | org=$(if ($org) { $org } else { '(none)' }) | mode=$($cfg['project']['mode'])) ===" -ForegroundColor Cyan
+Write-Host "`n=== Salesforce Verification ($stageLabel | org=$(if ($org) { $org } else { '(none)' }) | testLevel=$testLevel | mode=$($cfg['project']['mode'])) ===" -ForegroundColor Cyan
 
 function Get-SourceFingerprint {
     # Pin the config to this repo so the hash matches what the git MCP server computes.

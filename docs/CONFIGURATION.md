@@ -18,7 +18,7 @@ pwsh -File scripts/Initialize-SDLC.ps1 -Mode greenfield -ProjectName "New Salesf
 | brownfield | `brownfield` (reuse-first, minimal blast radius) | `RunSpecifiedTests` | `85` |
 | greenfield | `greenfield` (clean layered architecture) | `RunLocalTests` | `90` |
 
-`-TargetOrgAlias` sets the org of the feature-target stage, `-ReleaseOrgAlias` the org of the release stage, and `-ReleaseBranchTemplate` the release branch name.
+`-TargetOrgAlias` sets the org of the feature-target stage, `-ReleaseOrgAlias` the org of the release stage, `-TargetTestLevel` / `-ReleaseTestLevel` their Apex test levels, and `-ReleaseBranchTemplate` the release branch name.
 
 ---
 
@@ -45,7 +45,7 @@ Security policy (sharing, CRUD/FLS, Permission-Set-first, no hardcoded IDs/secre
   "featureTarget": "qa",
   "stages": [
     { "name": "qa",   "branch": "qa",   "orgAlias": "" },
-    { "name": "main", "branch": "main", "orgAlias": "demo_sf_dev",
+    { "name": "main", "branch": "main", "orgAlias": "demo_sf_dev", "testLevel": "RunSpecifiedTests",
       "promoteVia": { "type": "release", "createFrom": "main", "cherryPickFrom": "qa",
                       "branchTemplate": "release/{targetBranch}-{date}-{time}" } }
   ]
@@ -54,10 +54,11 @@ Security policy (sharing, CRUD/FLS, Permission-Set-first, no hardcoded IDs/secre
 
 - **Feature flow:** feature branch from `baseBranch` → PR to `featureTarget` (a stage name or branch; defaults to the first stage).
 - **Stages:** each has a `name`, a Git `branch`, and an optional Salesforce `orgAlias` (empty = the stage has no org; dry-runs are reported as SKIPPED). Stage branches are always protected and are the **only** allowed PR targets.
-- **`requireDeploy`** (per stage, default `true` when `orgAlias` is set): before committing, pushing, or opening a PR toward that stage, the change must have deployed successfully to the stage org with `pwsh -File scripts/Invoke-SFVerify.ps1 [-TargetBranch <stage>] -Deploy`. The script records the deploy and a fingerprint of the source under `salesforce.sourcePaths`; any edit afterwards requires a new deploy. Push/PR also require the branch to be checked out with no uncommitted changes under `sourcePaths`, so what is pushed is exactly what was deployed. Without `-TestClasses`, a `RunSpecifiedTests` test level falls back to `RunLocalTests`. Set `"requireDeploy": false` to only dry-run.
+- **`requireDeploy`** (per stage, default `true` when `orgAlias` is set): before committing, pushing, or opening a PR toward that stage, the change must have deployed successfully to the stage org with `pwsh -File scripts/Invoke-SFVerify.ps1 [-TargetBranch <stage>] -Deploy`. The script records the deploy and a fingerprint of the source under `salesforce.sourcePaths`; any edit afterwards requires a new deploy. Push/PR also require the branch to be checked out with no uncommitted changes under `sourcePaths`, so what is pushed is exactly what was deployed. Set `"requireDeploy": false` to only dry-run.
+- **`testLevel`** (per stage, optional; needs `orgAlias`): Apex test level for dry-runs and deploys to that stage org — `NoTestRun`, `RunSpecifiedTests`, `RunLocalTests` or `RunAllTestsInOrg`. Defaults to `salesforce.testLevel`. `Invoke-SFVerify.ps1` uses it and records it with the deploy; the deploy check rejects a deploy that ran a weaker level than the stage requires (a stronger one is fine). With `RunSpecifiedTests`, pass `-TestClasses`; without them the script runs `RunLocalTests` instead. Production-like orgs should never be stage orgs (they belong in `protectedOrgAliases`).
 - **`promoteVia`** (optional): `{ "type": "pr" }` (default) or `{ "type": "release", ... }`. A release stage only accepts PRs from its release branches, which `git_create_release_branch` cuts from `createFrom` (default: the stage branch) and fills with developer-approved cherry-picks from `cherryPickFrom` (default: the previous stage). Run it with `/sdlc-release`.
 - **`branchTemplate`** for release branches must start with a fixed folder (for example `release/`). Default: `release/{targetBranch}-{date}-{time}` → `release/main-20250601-0905`. `{date}`/`{time}` are UTC. Release tokens: `{targetBranch}`, `{stage}`, `{orgAlias}`, `{date}`, `{dateIso}`, `{time}`, `{year}`, `{month}`, `{day}`.
-- **Validation** (MCP server and `validate_config.py`): unique stage names and branches, `featureTarget` must exist and not be a release stage, `requireDeploy` needs an org, and a stage `orgAlias` must not be in `salesforce.protectedOrgAliases`.
+- **Validation** (MCP server and `validate_config.py`): unique stage names and branches, `featureTarget` must exist and not be a release stage, `requireDeploy` and `testLevel` need an org, `testLevel` must be a valid level, and a stage `orgAlias` must not be in `salesforce.protectedOrgAliases`.
 
 ### Feature branch template tokens
 `{branchType}`, `{jiraId}`, `{jiraIdLower}`, `{projectKey}`, `{projectKeyLower}`, `{issueNumber}`, `{issueType}`, `{slug}`, `{fixVersion}`, `{release}`, `{env}`, `{date}`, `{dateIso}`, `{time}`, `{year}`, `{month}`, `{day}`, `{user}`, `{gitUser}` (auto-read from `GIT_COMMIT_NAME` / `GIT_USERNAME` / `git config user.name`). `branchTypeMap` maps Jira `issueType` to `{branchType}` (default: `Bug`/`Defect` → `bugfix`, `Hotfix` → `hotfix`, else `feature`).
@@ -73,7 +74,7 @@ Configs without a `pipeline` section keep working: `git.baseBranch`, `git.featur
 - **Host allow-list is not in this file.** `git.apiUrl` and `jira.baseUrl` must point at an allowed host. Defaults cover the SaaS endpoints (`api.github.com`, `gitlab.com`, `*.atlassian.net`, `dev.azure.com`, …); add self-hosted hosts via `SDLC_ALLOWED_HOSTS` in your git-ignored `.env`.
 - **`jira.allowedProjectKeys`** (default: `[projectKey]`) limits issue keys, JQL and issue creation; **`jira.updatableFields`** limits what `jira_update_issue` can change.
 - **`workflow.enforceGatesInTools`** (default `true`) makes the git write tools check `approvedGates` (and, for stages with `requireDeploy`, the recorded deployment) in `workflow.stateFilePath`; **`workflow.auditLogPath`** sets the JSONL audit log (inside the project root; `SDLC_AUDIT_LOG` overrides).
-- **Agent-guided only** (not enforced by MCP code): `git.commitMessageTemplate`, `git.prTitleTemplate`, `salesforce.codeAnalyzer`, `salesforce.testLevel`, `salesforce.minimumCodeCoverage` (the latter two are applied by `Invoke-SFVerify.ps1`). See the README (§8).
+- **Agent-guided only** (not enforced by MCP code): `git.commitMessageTemplate`, `git.prTitleTemplate`, `salesforce.codeAnalyzer` and `salesforce.minimumCodeCoverage` (applied by `Invoke-SFVerify.ps1`). Test levels (`salesforce.testLevel` / stage `testLevel`) are applied by `Invoke-SFVerify.ps1` and checked by the deploy gate. See the README (§8).
 - Because `sdlc.config.json` controls these guardrails, it is listed in `.github/CODEOWNERS` — require owner review for any change to it.
 
 ## Customizing Acceptance Criteria Field in Jira

@@ -38,6 +38,7 @@
               "branch": { "type": "string" },
               "orgAlias": { "type": "string", "default": "", "description": "Salesforce CLI alias of the stage org. Empty = no org (verification runs static checks only). Must not be a protectedOrgAlias." },
               "requireDeploy": { "type": "boolean", "description": "Changes headed for this stage must deploy successfully to orgAlias (scripts/Invoke-SFVerify.ps1 -Deploy) before commit/push. Defaults to true when orgAlias is set." },
+              "testLevel": { "type": "string", "enum": ["NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg"], "description": "Apex test level for deploys/dry-runs to this stage org (needs orgAlias). Defaults to salesforce.testLevel. The recorded deploy must have run at this level or stronger." },
               "promoteVia": {
                 "type": "object",
                 "properties": {

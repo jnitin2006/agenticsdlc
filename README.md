@@ -428,12 +428,12 @@ HTTPS_PROXY=http://proxy.company.com:8080
 | `pipeline` | `lowercaseBranchNames` | `false` | Preserves uppercase keys like `CRM` when `false` |
 | `pipeline` | `slugMaxLength` / `branchTypeMap` | `48` / `Bug,Defect→bugfix`, `Hotfix→hotfix`, else `feature` | Optional `{slug}` length and Jira `issueType` → `{branchType}` map |
 | `pipeline` | `featureTarget` | first stage | Stage (name or branch) that feature-branch PRs target. Cannot be a release stage |
-| `pipeline` | `stages[]` | `qa` (no org) → `main` (release) | Ordered stages: `name`, `branch`, `orgAlias` (`""` = no org), `requireDeploy` (default `true` when `orgAlias` is set), optional `promoteVia` |
+| `pipeline` | `stages[]` | `qa` (no org) → `main` (release) | Ordered stages: `name`, `branch`, `orgAlias` (`""` = no org), `requireDeploy` (default `true` when `orgAlias` is set), `testLevel` (Apex test level for that org; default `salesforce.testLevel`), optional `promoteVia` |
 | `pipeline` | `stages[].promoteVia` | `{ "type": "pr" }` | `{ "type": "release", "createFrom", "cherryPickFrom", "branchTemplate" }` promotes via a release branch with approved cherry-picks. Default template `release/{targetBranch}-{date}-{time}` (UTC) |
 | `salesforce` | `apiVersion` | `"62.0"` | Target Metadata/Apex API version |
 | `salesforce` | `sourcePaths` | `["force-app/main/default"]` | Source directories scanned, verified, deployed and fingerprinted |
 | `salesforce` | `protectedOrgAliases` | `["prod", "production"]` | Never deployed or verified against; a stage `orgAlias` in this list is a config error |
-| `salesforce` | `testLevel` | `"RunSpecifiedTests"` | `"NoTestRun"`, `"RunSpecifiedTests"`, `"RunLocalTests"`, `"RunAllTestsInOrg"` |
+| `salesforce` | `testLevel` | `"RunSpecifiedTests"` | Default for every stage org: `"NoTestRun"`, `"RunSpecifiedTests"`, `"RunLocalTests"`, `"RunAllTestsInOrg"`; override per stage with `pipeline.stages[].testLevel` |
 | `salesforce` | `minimumCodeCoverage` | `85` (`90` in greenfield) | Target Apex coverage % |
 | `salesforce` | `codeAnalyzer` | `{ enabled: true, failOnSeverity: 2 }` | Static scan config (1=Critical, 2=High) |
 | `git` | `provider` | `"auto"` | `"auto"`, `"github"`, `"gitlab"`, `"bitbucket"`, `"bitbucket-server"`, `"azure-devops"`, `"generic"` |

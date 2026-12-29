@@ -20,6 +20,7 @@
         "name": "main",
         "branch": "main",
         "orgAlias": "demo_sf_dev",
+        "testLevel": "RunSpecifiedTests",
         "promoteVia": {
           "type": "release",
           "createFrom": "main",
