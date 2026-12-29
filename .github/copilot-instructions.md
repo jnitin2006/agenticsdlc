@@ -7,9 +7,9 @@ The [project constitution](../AGENTS.md) applies to every task. If it isn't alre
 ## 1. Always Read Configuration First
 Before starting any task, read `sdlc.config.json` in the repository root. It is the single source of truth for:
 - `project.mode`: `brownfield` (existing org/repo — reuse-first, minimal blast radius) or `greenfield` (new org/repo — architecture scaffolding, clean conventions)
-- `pipeline`: `baseBranch` (feature branches are cut from it), `featureBranchTemplate`, `featureTarget` (where feature PRs go) and the ordered `stages` — each stage has a Git `branch`, an optional Salesforce `orgAlias` (empty = no org), `requireDeploy` (defaults to true when an org is set) and an optional `promoteVia` release-branch rule (`createFrom`, `cherryPickFrom`, `branchTemplate`). Stage branches are always protected and are the only allowed PR targets.
+- `pipeline`: `baseBranch` (feature branches are cut from it), `featureBranchTemplate`, `featureTarget` (where feature PRs go) and the ordered `stages` — each stage has a Git `branch`, an optional Salesforce `orgAlias` (empty = no org), `requireDeploy` (defaults to true when an org is set), an optional `testLevel` (Apex test level for that org; defaults to `salesforce.testLevel`) and an optional `promoteVia` release-branch rule (`createFrom`, `cherryPickFrom`, `branchTemplate`). Stage branches are always protected and are the only allowed PR targets.
 - `salesforce`: API version, source paths, protected org aliases, test level, minimum code coverage, Code Analyzer settings
-- `git`: provider, remote, commit/PR templates (optional extra `protectedBranches` / `blockedFilePatterns`)
+- `git`: provider, remote, commit/PR templates (optional extra `protectedBranches` / `blockedStagePatterns`)
 - `jira`: deployment type, project key, AC fields, comment prefixes
 - `workflow`: mandatory human-in-the-loop approval gates, state file and audit log paths
 

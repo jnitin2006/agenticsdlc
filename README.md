@@ -1,9 +1,14 @@
-# Salesforce Agentic SDLC — Complete Master Documentation
+# Salesforce Agentic SDLC Kit
 
-A **generic, reusable, completely configurable Agentic SDLC toolkit for Salesforce** that runs inside **VS Code with GitHub Copilot**. It works with **both brownfield and greenfield** Salesforce implementations, **any Jira** (Cloud or Server/Data Center), **any Git host** (GitHub, GitLab, Bitbucket, Azure DevOps, or plain Git), **enterprise SSO**, and **per-user credentials** — with **zero Docker** and **zero `npm install`**.
+A **generic, reusable, configurable Agentic SDLC toolkit for Salesforce** that runs inside **VS Code with GitHub Copilot**. It works with **brownfield and greenfield** Salesforce projects, **any Jira** (Cloud or Server/Data Center), **any Git host** (GitHub, GitLab, Bitbucket, Azure DevOps, or plain Git), **enterprise SSO** and **per-user credentials** — with **zero Docker** and **zero `npm install`**.
 
 > [!IMPORTANT]
-> **Every developer uses their own identity and credentials** for Salesforce, Jira, and Git. No shared tokens, no hardcoded org aliases, no passwords in Git, and **no Docker containers**.
+> **New here? Start with the [Setup Guide](./docs/SETUP-GUIDE.md).** It is the single, complete A–Z guide: installing, connecting Jira/Git/Salesforce, every `sdlc.config.json` setting, and how to add or delete Salesforce environments, branches, cherry-pick sources and test levels.
+
+> [!IMPORTANT]
+> **Every developer uses their own identity and credentials** for Salesforce, Jira and Git. No shared tokens, no hardcoded org aliases, no passwords in Git.
+
+All agent work in this repository follows the project constitution in [`AGENTS.md`](./AGENTS.md).
 
 ---
 
@@ -12,20 +17,14 @@ A **generic, reusable, completely configurable Agentic SDLC toolkit for Salesfor
 1. [Core Principles & Design Goals](#1-core-principles--design-goals)
 2. [End-to-End SDLC Flow (17 Steps & 4 Mandatory Gates)](#2-end-to-end-sdlc-flow-17-steps--4-mandatory-gates)
 3. [Delta-Only Git Push Guarantee](#3-delta-only-git-push-guarantee)
-4. [Directory Structure (Before & After)](#4-directory-structure-before--after)
-5. [Prerequisites](#5-prerequisites)
-6. [Step-by-Step Setup & Developer Onboarding](#6-step-by-step-setup--developer-onboarding)
-7. [Authentication & Enterprise SSO Guide](#7-authentication--enterprise-sso-guide)
-8. [Single Source of Truth: `sdlc.config.json`](#8-single-source-of-truth-sdlcconfigjson)
-9. [Dynamic Feature & Promotion Branch Naming](#9-dynamic-feature--promotion-branch-naming)
-10. [MCP Servers Reference (No Docker)](#10-mcp-servers-reference-no-docker)
-11. [VS Code & GitHub Copilot Components](#11-vs-code--github-copilot-components)
-12. [Complete Salesforce Skills Library (54 Skills)](#12-complete-salesforce-skills-library-54-skills)
-13. [Automation & Validation Scripts](#13-automation--validation-scripts)
-14. [Security Guardrails & Non-Negotiable Policies](#14-security-guardrails--non-negotiable-policies)
-15. [Reusing Across Multiple Projects & Teams](#15-reusing-across-multiple-projects--teams)
-16. [Troubleshooting & Common Gotchas](#16-troubleshooting--common-gotchas)
-17. [Related Documentation Index](#17-related-documentation-index)
+4. [Quick Start](#4-quick-start)
+5. [What the Kit Adds to Your Repository](#5-what-the-kit-adds-to-your-repository)
+6. [MCP Servers Reference (No Docker)](#6-mcp-servers-reference-no-docker)
+7. [VS Code & GitHub Copilot Components](#7-vs-code--github-copilot-components)
+8. [Automation & Validation Scripts](#8-automation--validation-scripts)
+9. [Security Guardrails](#9-security-guardrails)
+10. [Salesforce Skills Library (54 Skills)](#10-salesforce-skills-library-54-skills)
+11. [Documentation Index](#11-documentation-index)
 
 ---
 
@@ -37,8 +36,8 @@ A **generic, reusable, completely configurable Agentic SDLC toolkit for Salesfor
 | **Zero Docker / Zero `npm install`** | Both MCP servers use **pure Node.js built-ins** (`node:readline`, `node:http`, `node:https`, `node:child_process`, `node:fs`, `node:path`, `node:url`). Instant startup, works behind corporate proxies. |
 | **Generic & Reusable** | Zero hardcoded org aliases, URLs, project keys, user names, or branch names in runtime code. Drop the kit into any Salesforce repo and customize one JSON file (or run the setup wizard). |
 | **Brownfield + Greenfield** | Dedicated presets, instructions, and skills for both existing legacy orgs (reuse-first, drift checks, minimal blast radius) and brand-new orgs (clean layering, naming, Permission Set-first baseline). |
-| **Per-User Credentials & SSO-Safe** | Supports VS Code OS Keychain prompts (`${input:...}`), git-ignored `.env`, OS env vars, Git Credential Manager (GCM) browser SSO, SSO-authorized PATs, OAuth Bearer tokens, and automatic SSO redirect detection. Tokens are only ever sent to an **allow-list of hosts** (see [§7](#self-hosted-jira--git-allow-list-your-hosts) / `SDLC_ALLOWED_HOSTS`). |
-| **Human-in-the-Loop** | Strictly pauses at **4 mandatory approval gates** before pulling/branching, coding, or creating Pull Requests. Never auto-approves on behalf of the developer. The git MCP tools also **refuse to branch, commit, push or open a PR** until the matching approvals are recorded in the state file for the current branch (see [§14](#14-security-guardrails--non-negotiable-policies)). |
+| **Per-User Credentials & SSO-Safe** | Supports VS Code OS Keychain prompts (`${input:...}`), git-ignored `.env`, OS env vars, Git Credential Manager (GCM) browser SSO, SSO-authorized PATs, OAuth Bearer tokens, and automatic SSO redirect detection. Tokens are only ever sent to an **allow-list of hosts** (`SDLC_ALLOWED_HOSTS`, see the [Setup Guide C4](./docs/SETUP-GUIDE.md#c4-company-hosted-jira-or-git-allow-your-hosts)). |
+| **Human-in-the-Loop** | Strictly pauses at **4 mandatory approval gates** before pulling/branching, coding, or creating Pull Requests. Never auto-approves on behalf of the developer. The git MCP tools also **refuse to branch, commit, push or open a PR** until the matching approvals are recorded in the state file for the current branch (see [§9](#9-security-guardrails)). |
 | **Reuse Before New** | Scans repo (and org when connected) to reuse existing Apex, LWCs, Flows, Fields, Custom Metadata, Labels, and Permission Sets before creating anything new. |
 | **Security by Default** | Enforces `with sharing`/`inherited sharing`, `WITH USER_MODE`/CRUD/FLS, Permission Set-first access management, zero hardcoded secrets/IDs, protected branch & prod-org blocks, and pre-PR security review. |
 
@@ -108,7 +107,7 @@ flowchart TD
 | **14** | Agent | Verifies changes against Story, AC, org fit, diff scope, dry-run deploy, Apex tests/coverage, Code Analyzer, secret & security gate | `git_diff`, `scripts/Invoke-SFVerify.ps1`, `sf-security-audit-compliance` | Marks unavailable checks as `SKIPPED (reason)` — never fakes PASS |
 | **15** | Agent | Presents developer verification summary + AC traceability matrix + security verdict | [`templates/verification-summary.md`](./templates/verification-summary.md) | — |
 | **16** | **Developer** | **GATE 4 — Changes OK?** | — | **No** → Developer gives feedback; agent reworks (loops **12 → 13 → 14 → 15**). **Yes** → Proceed to PR. |
-| **17** | Agent | Deploys to the `featureTarget` stage org first when it requires one (`Invoke-SFVerify.ps1 -Deploy`); after you confirm the commit, stages explicit files (blocks secrets), commits, pushes the feature branch, opens the PR to `pipeline.featureTarget`, posts PR link to JIRA. *The git tools verify Gates 1–4 (and the recorded deploy) for this branch first.* | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Never merges. Release promotion to later stages: `/sdlc-release` (§9) |
+| **17** | Agent | Deploys to the `featureTarget` stage org first when it requires one (`Invoke-SFVerify.ps1 -Deploy`); after you confirm the commit, stages explicit files (blocks secrets), commits, pushes the feature branch, opens the PR to `pipeline.featureTarget`, posts PR link to JIRA. *The git tools verify Gates 1–4 (and the recorded deploy) for this branch first.* | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Never merges. Release promotion to later stages: `/sdlc-release` ([Setup Guide F2](./docs/SETUP-GUIDE.md#f2-release-to-a-later-environment)) |
 
 > [!NOTE]
 > **Pause & Resume State Persistence:** Progress is saved locally in `.sdlc/state/current-story.json` (git-ignored, configured by `workflow.stateFilePath`). You can close VS Code at any gate and resume the next day without losing context.
@@ -134,369 +133,70 @@ Only your story's **delta** (explicit changed/added files and commits) is commit
 
 ---
 
-## 4. Directory Structure (Before & After)
+## 4. Quick Start
 
-### Before (Typical Salesforce DX Repo)
+Full detail for every step is in the [Setup Guide](./docs/SETUP-GUIDE.md).
 
-```text
-my-salesforce-project/
-├── force-app/
-│   └── main/
-│       └── default/
-│           ├── classes/
-│           ├── triggers/
-│           ├── lwc/
-│           ├── flows/
-│           ├── objects/
-│           └── permissionsets/
-├── manifest/
-│   └── package.xml
-├── config/
-│   └── project-scratch-def.json    # If using scratch orgs
-├── sfdx-project.json
-├── .forceignore
-└── .gitignore
-```
-*(For a **greenfield** project, the folder may start empty or contain only `sfdx-project.json` and an empty `force-app/` folder.)*
+1. **Install** VS Code + GitHub Copilot, Salesforce CLI (`sf`), Node.js 20+, Git, PowerShell 7 (Python 3.11+ optional) — [B1](./docs/SETUP-GUIDE.md#b1-install-the-prerequisites).
+2. **Add the kit** to your Salesforce repository — [B2](./docs/SETUP-GUIDE.md#b2-add-the-kit-to-your-salesforce-repository).
+3. **Create `sdlc.config.json`** with the wizard (`pwsh -File scripts/Initialize-SDLC.ps1`) or by hand — [B3](./docs/SETUP-GUIDE.md#b3-create-the-project-settings-file).
+4. **Create and protect the pipeline branches** (for example `qa` and `main`) — [B4](./docs/SETUP-GUIDE.md#b4-create-the-pipeline-branches-and-protect-them).
+5. **Connect your accounts:** Git SSO, Jira/Git tokens, Salesforce org logins — [Part C](./docs/SETUP-GUIDE.md#c1-sign-in-to-git).
+6. **Run the health check:** `pwsh -File scripts/Test-SDLCSetup.ps1`, `python scripts/validate_config.py`, `node --test tests/` — [C7](./docs/SETUP-GUIDE.md#c7-run-the-health-check).
+7. **Run a story:** in Copilot Chat (Agent mode) type `/sdlc-start` and follow the 4 approval gates — [F1](./docs/SETUP-GUIDE.md#f1-run-a-jira-story).
 
-### After (With Agentic SDLC Kit Added)
+### Default pipeline
 
-```text
-my-salesforce-project/
-├── force-app/                              # UNTOUCHED — your Salesforce metadata
-├── manifest/                               # UNTOUCHED — your package.xml
-├── sfdx-project.json                       # UNTOUCHED
-├── .forceignore                            # UNTOUCHED
-│
-├── .vscode/
-│   ├── mcp.json                            # Default: prompts per user for tokens (OS keychain)
-│   ├── mcp.env-mode.example.json           # Alternative: read credentials from .env / OS env
-│   ├── settings.json                       # Enables Copilot agents, skills, instructions, prompts, JSON schema
-│   └── extensions.json                     # Recommended VS Code extensions
-│
-├── AGENTS.md                               # Project constitution, loaded by Copilot agents
-├── .github/
-│   ├── copilot-instructions.md             # Always-on global SDLC, flowchart & security rules
-│   ├── CODEOWNERS                          # Review ownership for config, MCP servers, scripts & agents (set your team!)
-│   ├── workflows/ci.yml                    # CI: syntax check, unit tests, config/secret validation
-│   ├── agents/                             # 6 custom Copilot agents (*.agent.md)
-│   ├── instructions/                       # 5 path-scoped rules (*.instructions.md via applyTo)
-│   ├── prompts/                            # 10 slash-command workflows (*.prompt.md)
-│   └── skills/                             # 54 original Salesforce domain skills (*/SKILL.md)
-│
-├── mcp-servers/                            # Zero-dependency Node.js stdio MCP servers (NO Docker)
-│   ├── shared/
-│   │   ├── mcp-server.js                   # JSON-RPC 2.0 stdio runtime + secret redaction + audit log + tool annotations
-│   │   ├── config-loader.js                # Loads sdlc.config.json + optional .env (project root only)
-│   │   ├── http-client.js                  # Built-in HTTP/HTTPS client: host allow-list, safe redirects, size cap, SSO redirect detection
-│   │   ├── net-policy.js                   # Outbound host allow-list (defaults + SDLC_ALLOWED_HOSTS)
-│   │   └── gates.js                        # Workflow gate enforcement from the state file
-│   ├── jira-mcp/
-│   │   ├── index.js                        # 10 generic Jira tools (Cloud v3 + Server/DC v2), project-scoped
-│   │   └── adf.js                          # Atlassian Document Format <-> Markdown/text + AC parser
-│   └── git-mcp/
-│       ├── index.js                        # 13 generic Git CLI + PR/MR API tools
-│       ├── safety.js                       # Ref-name validation, staging path validation, secret/protected-branch baselines
-│       ├── providers.js                    # GitHub, GitLab, Bitbucket Cloud/Server, AzDO, Generic
-│       └── branch-template.js              # Dynamic base/feature/promotion template resolver
-│
-├── tests/                                  # Zero-dependency unit tests (node --test tests/*.test.js)
-│
-├── config/
-│   ├── project-scratch-def.json            # Your existing scratch org def (if any)
-│   └── presets/
-│       ├── brownfield.sdlc.config.json     # Ready-made brownfield preset
-│       ├── greenfield.sdlc.config.json     # Ready-made greenfield preset
-│       └── providers-guide.md              # Copy-paste snippets for every Jira & Git host
-│
-├── templates/
-│   ├── doubt-report.md                     # Step 3 output template
-│   ├── implementation-plan.md              # Step 10 output template
-│   ├── jira-change-log.md                  # Step 13 Jira comment template
-│   ├── verification-summary.md             # Step 15 output template
-│   └── pull-request.md                     # Step 17 PR description template
-│
-├── scripts/
-│   ├── Initialize-SDLC.ps1                 # Interactive / parameterized setup wizard (PowerShell 7)
-│   ├── Test-SDLCSetup.ps1                  # Diagnostics & live MCP handshake check (PowerShell 7)
-│   ├── Scan-SalesforceReuse.ps1            # Repo reuse catalog scanner (PowerShell 7)
-│   ├── Invoke-SFVerify.ps1                 # Prod-safe dry-run deploy, tests & Code Analyzer wrapper
-│   └── validate_config.py                  # Config, SKILL.md frontmatter & secret scan (Python 3.11–3.15+)
-│
-├── docs/
-│   ├── SETUP-GUIDE.md                      # Detailed setup instructions
-│   ├── CONFIGURATION.md                    # Config reference
-│   ├── WORKFLOW-GUIDE.md                   # Developer playbook
-│   ├── SECURITY-AND-CREDENTIALS.md         # Security & SSO architecture
-│   ├── SKILLS-CATALOG.md                   # Grouped index of all 54 skills
-│   └── SF-SKILLS-COVERAGE-MAP.md           # Full 275-entry mapping to forcedotcom/sf-skills
-│
-├── sdlc.config.json                        # SINGLE SOURCE OF TRUTH (shared in Git)
-├── sdlc.config.schema.json                 # JSON Schema for VS Code IntelliSense & validation
-├── .env.example                            # Template for optional local .env (NO real secrets)
-├── .gitattributes                          # Normalizes line endings (LF) so Windows checkouts stay clean
-├── .gitignore                              # Blocks .env, .sdlc/, keys, certs, .sf/, .sfdx/, logs
-├── SETUP-GUIDE-EASY.txt                    # Plain-English setup guide for developers
-└── README.md                               # This complete master documentation
-│
-├── .env                                    # GIT-IGNORED — optional local credentials per user
-└── .sdlc/                                  # GIT-IGNORED — local runtime artifacts only
-    ├── state/current-story.json            # Saved workflow pause/resume state
-    ├── reports/                            # Saved reuse catalogs & Code Analyzer reports
-    ├── cache/                              # Temporary data exports
-    └── logs/                               # audit.jsonl (every MCP tool call) + downloaded Apex debug logs
-```
-
-> [!WARNING]
-> **Never commit `.env`, `.sdlc/`, `.sf/`, `.sfdx/`, `authurl.txt`, `sfdx-auth*.json`, `*.key`, `*.pem`, or `*.pfx`.** The included [`.gitignore`](./.gitignore) blocks all of these automatically — if merging into an existing repo, copy those rules into your existing `.gitignore`.
-
----
-
-## 5. Prerequisites
-
-Install these on each developer's workstation (must be available on `PATH`):
-
-| Software | Version | Required? | Purpose |
-|----------|---------|-----------|---------|
-| **VS Code** | Latest | Yes | IDE + native MCP & Copilot Agent support |
-| **GitHub Copilot & Copilot Chat** | Latest | Yes | Agent mode, custom agents, skills, prompts, instructions |
-| **Salesforce CLI (`sf`)** | v2+ | Yes | Org auth, retrieve/deploy dry-run, Apex tests, SOQL, Tooling API |
-| **Node.js** | 18+ (20+ to run the unit tests / CI; tested with v22 and v24) | Yes | Runs `jira-mcp` and `git-mcp` directly (zero `npm install`) |
-| **Git CLI** | 2.30+ | Yes | Local git operations + Git Credential Manager (GCM) SSO |
-| **PowerShell 7 (`pwsh`)** | 7.0+ | Yes | Runs `scripts/*.ps1` (`#Requires -Version 7.0`) |
-| **Python** | 3.11–3.15+ | Optional | Runs `scripts/validate_config.py` |
-| **Salesforce Code Analyzer plugin** | Optional | Recommended | `sf plugins install @salesforce/plugin-code-analyzer` |
-
-> [!NOTE]
-> **PowerShell 7 (`pwsh`) vs Windows PowerShell 5.1 (`powershell`):** All scripts in `scripts/*.ps1` require **PowerShell 7 (`pwsh`)**. Inside VS Code Terminal, select the `pwsh` profile or invoke commands with `pwsh -File scripts/...`.
-
-> [!NOTE]
-> **Docker is NOT required.** Neither `jira-mcp` nor `git-mcp` uses Docker or external npm packages.
-
-Recommended VS Code extensions (auto-suggested via [`.vscode/extensions.json`](./.vscode/extensions.json)):
-- `github.copilot`, `github.copilot-chat`
-- `salesforce.salesforcedx-vscode`, `salesforce.salesforcedx-vscode-apex`, `salesforce.salesforcedx-vscode-lwc`
-- `ms-vscode.powershell`, `ms-python.python`, `esbenp.prettier-vscode`, `redhat.vscode-xml`
-
----
-
-## 6. Step-by-Step Setup & Developer Onboarding
-
-### Step 1: Add the Kit to Your Workspace
-- **Standalone:** Open `<path-to>\Agentic SDLC` (the folder where you extracted/cloned this kit) in VS Code.
-- **Existing Salesforce Repo (recommended):** Copy `.vscode/`, `.github/`, `mcp-servers/`, `tests/`, `config/presets/`, `templates/`, `scripts/`, `docs/`, `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `.gitattributes`, `SETUP-GUIDE-EASY.txt`, and `README.md` into the repo root. Merge `.gitignore` rules into your existing `.gitignore` (and merge `.vscode/settings.json` / `extensions.json` if you already have them). If you already have `.github/CODEOWNERS` or `.github/workflows/`, **merge** the kit's entries/jobs instead of overwriting, and replace the placeholder owner in `CODEOWNERS` with your own team.
-- **Self-hosted Jira / Git?** Add your hosts to `SDLC_ALLOWED_HOSTS` in your git-ignored `.env` (see [§7](#self-hosted-jira--git-allow-list-your-hosts)); otherwise the tools refuse to send your tokens there.
-- Accept the **Install Recommended Extensions** popup in VS Code.
-
-### Step 2: Configure `sdlc.config.json` (One-Time Per Project)
-Run the interactive setup wizard:
-```powershell
-pwsh -File scripts/Initialize-SDLC.ps1
-```
-Or run it parameterized (great for automation):
-```powershell
-pwsh -File scripts/Initialize-SDLC.ps1 `
-  -Mode brownfield `
-  -ProjectName "Acme CRM" `
-  -ApiVersion "62.0" `
-  -BaseBranch "main" `
-  -TargetPrBranch "qa" `
-  -TargetOrgAlias "" `
-  -ReleaseOrgAlias "dev-sandbox" `
-  -FeatureBranchTemplate "feature/feature-{projectKey}-{issueNumber}-{gitUser}" `
-  -ReleaseBranchTemplate "release/{targetBranch}-{date}-{time}" `
-  -JiraDeploymentType "cloud" `
-  -JiraAuthType "auto" `
-  -JiraBaseUrl "https://acme.atlassian.net" `
-  -JiraProjectKey "CRM"
-```
-> [!TIP]
-> If `sdlc.config.json` already exists, `Initialize-SDLC.ps1` automatically backs it up to `sdlc.config.json.bak` (unless `-Force` is passed).
-
-### Step 3: Sign In to Git via SSO (One-Time Per Developer)
-Inside the repository folder, run:
-```powershell
-git fetch
-```
-Git Credential Manager (GCM) opens your browser SSO login and caches your session safely in Windows Credential Manager.
-
-### Step 4: Sign In to Your Salesforce Sandbox (Per Developer)
-```powershell
-sf org login web --alias <your-sandbox-alias>
-sf org list
-```
-> [!CAUTION]
-> **Never** share auth URLs or run `sf org display --verbose` inside shared logs/chats.
-
-### Step 5: Provide Your Personal Jira & Git Tokens (See [Section 7](#7-authentication--enterprise-sso-guide))
-By default, `.vscode/mcp.json` prompts you securely in VS Code the first time the MCP servers start.
-
-### Step 6: Run Health Checks
-```powershell
-pwsh -File scripts/Test-SDLCSetup.ps1
-python scripts/validate_config.py
-node --test tests/*.test.js
-```
-Confirm `[PASS]` for runtimes, `sdlc.config.json`, 54 skills, 6 agents, 11 prompts, live MCP handshakes (`jira-mcp` and `git-mcp`), and secret hygiene.
-
-### Step 7: Smoke Test Your Personal Logins Inside Copilot Chat
-Open **Copilot Chat → Agent mode**, select **`sf-sdlc-orchestrator`**, and ask:
-- *"Run `jira_whoami` and `jira_get_config`."*
-- *"Run `git_whoami` and `git_get_config`."*
-
-Neither command ever prints your tokens!
-
-### Step 8: Run Your First Story
-Type `/sdlc-start` (or *"Start SDLC for JIRA ID CRM-5756756"*) and follow the 4 approval gates.
-
-> [!NOTE]
-> For a non-technical, plain-English version of these steps, share [`SETUP-GUIDE-EASY.txt`](./SETUP-GUIDE-EASY.txt) with new developers.
-
----
-
-## 7. Authentication & Enterprise SSO Guide
-
-> [!WARNING]
-> **Never** type your company SSO password (Okta / Microsoft Entra / Ping / ADFS) into VS Code MCP inputs or `.env`. Use SSO-authorized tokens and Git Credential Manager as shown below.
-
-### Three Credential Storage Options
-
-| Option | How It Works | Best For |
-|--------|-------------|----------|
-| **Option A — VS Code Secret Prompts (Default & Recommended)** | [`.vscode/mcp.json`](./.vscode/mcp.json) uses `promptString` (`password: true`). Values are stored in your **OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service). Zero secrets touch repo files. | Most teams |
-| **Option B — Git-Ignored `.env` File** | Copy [`.env.example`](./.env.example) → `.env`, fill in YOUR values (see [`config/presets/providers-guide.md`](./config/presets/providers-guide.md)), and copy [`.vscode/mcp.env-mode.example.json`](./.vscode/mcp.env-mode.example.json) → `.vscode/mcp.json`. | Developers who prefer editing one local file |
-| **Option C — OS / PowerShell Profile Env Vars** | Export `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `GIT_TOKEN` in user env vars, and use `.vscode/mcp.env-mode.example.json`. | Power users / managed laptops |
-
-### SSO Setup by Platform
-
-| Platform | Required Steps |
-|----------|----------------|
-| **Git CLI (all hosts)** | Run `git fetch` once in terminal → complete browser SSO via **Git Credential Manager (GCM)** (or use SSH keys). |
-| **GitHub / GitHub Enterprise (SAML SSO)** | Create a PAT with `repo` scope, then **click `Configure SSO → Authorize`** next to your org. *(Without this click, GitHub returns `403 SAML enforcement`!)* |
-| **GitLab / Self-Hosted GitLab** | Sign in via SSO → User Settings → Access Tokens → create PAT with `api` scope. |
-| **Bitbucket Cloud** | Sign in via SSO → Personal settings → App passwords → grant Pull requests (Write). Set `GIT_USERNAME` too. |
-| **Bitbucket Server / DC** | Sign in via SSO → Manage account → HTTP access tokens → grant repo/PR write. |
-| **Azure DevOps** (`dev.azure.com` & `*.visualstudio.com`) | Sign in via SSO → User settings → Personal access tokens → grant Code (Read & Write). |
-| **If IT forbids Git PATs** | Leave `GIT_TOKEN` blank! Local Git (`fetch`/`pull`/`branch`/`commit`/`push`) still works via GCM browser SSO, and `git_create_pull_request` outputs a ready-to-paste PR payload for your Git web UI. |
-| **Jira Cloud (`.atlassian.net`)** | Sign in via SSO in browser → create API Token at `https://id.atlassian.com/manage-profile/security/api-tokens`. Enter Jira email + API token. |
-| **Jira Server / Data Center** | Sign in via SSO in browser → Profile → Personal Access Tokens → Create token. In `sdlc.config.json`, set `"deploymentType": "datacenter"` and `"authType": "bearer"`. Leave Jira email blank. |
-| **SSO / OAuth Bearer Token (Jira)** | Set `"authType": "bearer"` in `sdlc.config.json` and pass the OAuth Bearer token in `JIRA_API_TOKEN` (refresh when expired). |
-| **If IT blocks ALL Jira tokens/PATs** | Request IT to register an approved OAuth 2.0 (Authorization Code + PKCE) app for VS Code. Do **not** scrape browser cookies or bypass IT policy. |
-
-### Built-In SSO Error Detection
-- **HTML SSO Redirect Detection:** If a corporate IdP returns `HTTP 200` with a `text/html` SSO login page instead of JSON, [`http-client.js`](./mcp-servers/shared/http-client.js) catches it and throws a clear `401` SSO hint instead of a confusing JSON parse error.
-- **GitHub `X-GitHub-SSO` Header:** On `403` SAML errors, `git-mcp` extracts and displays the exact `X-GitHub-SSO` authorization URL.
-
-### Self-Hosted Jira / Git: Allow-List Your Hosts
-To stop a tampered config or a malicious redirect from sending your tokens to the wrong server, both MCP servers only talk to an **allow-list of hosts**:
-
-- **Allowed by default:** `api.github.com`, `github.com`, `gitlab.com`, `api.bitbucket.org`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `*.atlassian.net`.
-- **Everything else** (Jira Server/DC, GitHub Enterprise, self-hosted GitLab, Bitbucket Server, on-prem Azure DevOps Server, any custom `GIT_API_URL`) must be added **by you** in your git-ignored `.env` (or OS env var), comma-separated, wildcards allowed:
-  ```env
-  SDLC_ALLOWED_HOSTS=jira.company.com,github.company.com,*.corp.example
-  ```
-- This is deliberately **not** a field in `sdlc.config.json` — that file is committed, so a malicious pull request could otherwise redirect your tokens. This applies in every credential mode (VS Code prompts, `.env`, OS env vars): the servers always read `<project root>/.env`.
-- If a host is missing you will see: `Refusing to send request to "<host>": host is not on the allow-list.`
-- Redirects never carry credentials to a different origin, cross-origin POST redirects and HTTPS→HTTP downgrades are refused, and responses are capped at 5 MB.
-
-### Corporate Proxies & Self-Signed Root CAs
-Set these in your OS user environment or `.env` (restart VS Code afterward):
-```env
-NODE_EXTRA_CA_CERTS=C:\path\to\corporate-root-ca.pem
-HTTPS_PROXY=http://proxy.company.com:8080
-```
-> [!CAUTION]
-> **Never** set `NODE_TLS_REJECT_UNAUTHORIZED=0` to silence certificate errors.
-
----
-
-## 8. Single Source of Truth: `sdlc.config.json`
-
-[`sdlc.config.json`](./sdlc.config.json) is read by **both MCP servers**, **all PowerShell scripts**, **`validate_config.py`**, and **Copilot instructions/agents/prompts/skills**. VS Code validates it automatically via [`sdlc.config.schema.json`](./sdlc.config.schema.json).
-
-> [!NOTE]
-> **Intentional Split:** **100% of non-secret settings** live in `sdlc.config.json` (shared in Git). Only **per-user credentials/identities** (`JIRA_EMAIL`, `JIRA_API_TOKEN`, `GIT_TOKEN`, `GIT_USERNAME`, `GIT_COMMIT_NAME`, `GIT_COMMIT_EMAIL`) live outside it. Env vars still work as optional per-developer overrides.
-
-### Complete Configuration Reference
-
-| Section | Field | Default | Purpose |
-|---------|-------|---------|---------|
-| `project` | `name` | `"Your Salesforce Project"` | Human-readable project name |
-| `project` | `mode` | `"brownfield"` | `"brownfield"` (reuse-first, minimal blast radius) or `"greenfield"` (clean scaffolding) |
-| `pipeline` | `baseBranch` | `"main"` | Branch every feature branch is created from |
-| `pipeline` | `featureBranchTemplate` | `"feature/feature-{projectKey}-{issueNumber}-{gitUser}"` | Feature branch name template (see §9) |
-| `pipeline` | `lowercaseBranchNames` | `false` | Preserves uppercase keys like `CRM` when `false` |
-| `pipeline` | `slugMaxLength` / `branchTypeMap` | `48` / `Bug,Defect→bugfix`, `Hotfix→hotfix`, else `feature` | Optional `{slug}` length and Jira `issueType` → `{branchType}` map |
-| `pipeline` | `featureTarget` | first stage | Stage (name or branch) that feature-branch PRs target. Cannot be a release stage |
-| `pipeline` | `stages[]` | `qa` (no org) → `main` (release) | Ordered stages: `name`, `branch`, `orgAlias` (`""` = no org), `requireDeploy` (default `true` when `orgAlias` is set), `testLevel` (Apex test level for that org; default `salesforce.testLevel`), optional `promoteVia` |
-| `pipeline` | `stages[].promoteVia` | `{ "type": "pr" }` | `{ "type": "release", "createFrom", "cherryPickFrom", "branchTemplate" }` promotes via a release branch with approved cherry-picks. Default template `release/{targetBranch}-{date}-{time}` (UTC) |
-| `salesforce` | `apiVersion` | `"62.0"` | Target Metadata/Apex API version |
-| `salesforce` | `sourcePaths` | `["force-app/main/default"]` | Source directories scanned, verified, deployed and fingerprinted |
-| `salesforce` | `protectedOrgAliases` | `["prod", "production"]` | Never deployed or verified against; a stage `orgAlias` in this list is a config error |
-| `salesforce` | `testLevel` | `"RunSpecifiedTests"` | Default for every stage org: `"NoTestRun"`, `"RunSpecifiedTests"`, `"RunLocalTests"`, `"RunAllTestsInOrg"`; override per stage with `pipeline.stages[].testLevel` |
-| `salesforce` | `minimumCodeCoverage` | `85` (`90` in greenfield) | Target Apex coverage % |
-| `salesforce` | `codeAnalyzer` | `{ enabled: true, failOnSeverity: 2 }` | Static scan config (1=Critical, 2=High) |
-| `git` | `provider` | `"auto"` | `"auto"`, `"github"`, `"gitlab"`, `"bitbucket"`, `"bitbucket-server"`, `"azure-devops"`, `"generic"` |
-| `git` | `apiUrl` | `""` | Optional API base URL override (GHE, self-hosted GitLab, Bitbucket Server, AzDO). Its host must be in `SDLC_ALLOWED_HOSTS` |
-| `git` | `remoteName` | `"origin"` | Git remote name |
-| `git` | `commitMessageTemplate` / `prTitleTemplate` | `"{jiraId}: {summary}"` | Standard commit message / PR title format |
-| `git` | `protectedBranches` *(optional)* | `[]` | Extra protected branches, **added to** the built-in baseline (`master`, `main`, `production`, `prod`, `release`) and every pipeline stage branch |
-| `git` | `blockedStagePatterns` *(optional)* | `[]` | Extra never-stage patterns, **added to** a built-in baseline: `.env`, `.env.*`, `*.key`, `*.pem`, `*.pfx`, `*.p12`, `*.jks`, `*.keystore`, `*.crt`, `*.cer`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `.npmrc`, `.netrc`, `authurl.txt`, `sfdx-auth*.json`, `credentials*.json`, `secrets*.json`, `*.tfvars` |
-| `git` | `azureDevOpsOrg` / `azureDevOpsProject` / `timeoutMs` *(optional)* | `""` / `30000` | Overrides for non-standard AzDO remotes; HTTP/Git timeout |
-| `jira` | `deploymentType` | `"cloud"` | `"cloud"`, `"server"`, or `"datacenter"` |
-| `jira` | `baseUrl` | `""` | Jira instance URL (no trailing slash). Self-hosted hosts must be in `SDLC_ALLOWED_HOSTS` (`*.atlassian.net` is allowed by default) |
-| `jira` | `authType` | `"auto"` | `"auto"` (`cloud→basic`, `server/dc→bearer`), `"basic"`, or `"bearer"` |
-| `jira` | `projectKey` | `""` | Default project key for `jira_create_issue`; also the default scope of `jira.allowedProjectKeys` |
-| `jira` | `allowedProjectKeys` | `[]` | Projects the Jira tools may read or write. Empty → falls back to `projectKey`; if both are empty, any project is allowed |
-| `jira` | `updatableFields` | `["summary","description","labels"]` | Only these fields can be changed by `jira_update_issue` |
-| `jira` | `acceptanceCriteriaFields` | `["Acceptance Criteria","customfield_10016"]` | Checked in order; falls back to parsing `Acceptance Criteria` heading from description |
-| `jira` | `commentPrefixes` | `doubts`, `changeLog`, `verification`, `prCreated` | Standardized prefixes for JIRA comments |
-| `jira` | `apiVersion` / `timeoutMs` / `allowHttp` *(optional)* | `"auto"` / `30000` / `false` | REST version (`cloud→3`, `server/dc→2`), timeout, HTTPS enforcement (keep `false`) |
-| `workflow` | `requireNoOpenQuestionsBeforeBranching`, `requirePullConfirmation`, `requirePlanApprovalBeforeCoding`, `requireChangesApprovalBeforePr` | `true` | Mandatory approval gates. **Enforced by the git MCP tools** (via `approvedGates` in the state file) and by the agent instructions |
-| `workflow` | `enforceGatesInTools` | `true` | Set `false` to disable tool-level gate and deploy checks (not recommended; local break-glass is `SDLC_ENFORCE_GATES=false` in `.env`) |
-| `workflow` | `stateFilePath` | `".sdlc/state/current-story.json"` | Pause/resume, gate approvals, release approvals and recorded deployments. Must stay inside the project root |
-| `workflow` | `auditLogPath` | `".sdlc/logs/audit.jsonl"` | Append-only JSONL log of every MCP tool call (name, redacted/truncated args, outcome). Override location with `SDLC_AUDIT_LOG` |
-
-> [!NOTE]
-> **What is code-enforced vs. agent-guided?** Enforced in code: the whole `pipeline` (base branch, feature-branch naming, allowed PR targets, release-branch creation, deploy-before-commit), `git.provider`/`apiUrl`/`remoteName`/`timeoutMs`/`protectedBranches`/`blockedStagePatterns`, all `jira.*` connection and scoping keys, the `workflow` gates and `stateFilePath`/`auditLogPath`, and `salesforce.protectedOrgAliases`/`testLevel`/`minimumCodeCoverage`/`codeAnalyzer`/`sourcePaths` in `Invoke-SFVerify.ps1` and `Scan-SalesforceReuse.ps1`. Guided by agent instructions only: `git.commitMessageTemplate`, `git.prTitleTemplate`, and Salesforce secure-coding policy (sharing, CRUD/FLS, Permission-Set-first, no hardcoded IDs/secrets — always on, not toggles). Treat agent-guided settings as strong guidance, backed by your CI and code review — not as hard technical controls.
->
-> **Legacy configs:** without a `pipeline` section, the older `git.baseBranch`, `featureBranchTemplate`, `branchTypeMap`, `targetPrBranch`, `promotionBranchTemplate`, `promotionBranchRules`, `autoCreatePromotionBranch` and `salesforce.targetOrgAlias` keys still work. See [docs/CONFIGURATION.md](./docs/CONFIGURATION.md).
-
-### Preset Comparison
-
-| Setting | [`brownfield.sdlc.config.json`](./config/presets/brownfield.sdlc.config.json) | [`greenfield.sdlc.config.json`](./config/presets/greenfield.sdlc.config.json) |
-|---------|--------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| `project.mode` | `"brownfield"` | `"greenfield"` |
-| `salesforce.testLevel` | `"RunSpecifiedTests"` | `"RunLocalTests"` |
-| `salesforce.minimumCodeCoverage` | `85` | `90` |
-| `pipeline` | `main` → feature → PR to `qa`; release `qa` → `main` | same |
-
----
-
-## 9. Pipeline, Branch Naming & Release Promotion
-
-Branch names are rendered by [`mcp-servers/git-mcp/branch-template.js`](./mcp-servers/git-mcp/branch-template.js) and routed by [`mcp-servers/git-mcp/pipeline.js`](./mcp-servers/git-mcp/pipeline.js) — **never hardcoded**.
-
-### Default Flow (Jira ID `CRM-5756756`, Git user `jdoe`)
-
-| Flow | Branch | Created From | PR Target | Org Deploy Before Commit/Push |
+| Flow | Branch | Created From | PR Target | Org deploy before commit/push |
 |------|--------|--------------|-----------|-------------------------------|
-| **Feature** | `feature/feature-CRM-5756756-jdoe` | `main` | `qa` | none (`qa` has no org) |
+| **Feature** (`/sdlc-start`) | `feature/feature-CRM-123-jdoe` | `main` | `qa` | none (`qa` has no org) |
 | **Release** (`/sdlc-release`) | `release/main-20250601-0905` | `main` + approved cherry-picks from `qa` | `main` | `demo_sf_dev` (`requireDeploy`) |
 
-### Feature Branch Template Tokens
-`{branchType}`, `{jiraId}`, `{jiraIdLower}`, `{projectKey}`, `{projectKeyLower}`, `{issueNumber}`, `{issueType}`, `{slug}`, `{fixVersion}`, `{release}`, `{env}`, `{date}`, `{dateIso}`, `{time}`, `{year}`, `{month}`, `{day}`, `{user}`, `{gitUser}`. Release templates use `{targetBranch}`, `{stage}`, `{orgAlias}` and the date/time tokens. `{date}`/`{time}` are UTC.
-
-- **`{gitUser}` auto-resolution order:** explicit arg → `GIT_COMMIT_NAME` → `GIT_USERNAME` → `git config user.name` → OS user (`USERNAME`/`USER`). Spaces and illegal ref characters are sanitized safely (e.g., `"Jane Doe"` → `"Jane-Doe"`).
-- **Missing optional tokens:** collapse cleanly without double slashes (`//`) or dangling hyphens (`-`).
-- **PR routing:** stage branches are the only allowed PR targets; feature branches may only target `featureTarget` (or other `pr` stages); a release stage only accepts its own release branches.
-- **Deploy-before-commit:** when the destination stage has an `orgAlias` and `requireDeploy`, run `pwsh -File scripts/Invoke-SFVerify.ps1 [-TargetBranch <stage>] -Deploy` first. Commit/push/PR are refused until a successful deploy of the exact current source (fingerprint of `salesforce.sourcePaths`) is recorded. Push/PR also require the branch to be checked out with no uncommitted changes under `sourcePaths`, so what is pushed is exactly what was deployed.
-- **Release approval:** `git_preview_release` lists candidate commits → you approve the exact list → `git_create_release_branch` cherry-picks only those (`-x`, conflict = full rollback). Opening the release PR consumes the approval.
-- **Preview before creating:** call `git_resolve_branch_names` / `git_preview_release` to inspect exact names first.
+Branches, environments, cherry-pick sources and per-environment Apex test levels are all configured in the `pipeline` section of [`sdlc.config.json`](./sdlc.config.json). See [Setup Guide D3](./docs/SETUP-GUIDE.md#d3-pipeline) for every key and [Part E](./docs/SETUP-GUIDE.md#part-e--pipeline-recipes-add-delete-and-change-environments) for add/delete/change recipes.
 
 ---
 
-## 10. MCP Servers Reference (No Docker)
+## 5. What the Kit Adds to Your Repository
+
+```text
+my-salesforce-project/
+├── force-app/, manifest/, sfdx-project.json   # UNTOUCHED — your Salesforce project
+│
+├── AGENTS.md                      # Project constitution (always followed by agents)
+├── sdlc.config.json               # SINGLE SOURCE OF TRUTH (shared in Git)
+├── sdlc.config.schema.json        # JSON Schema for VS Code IntelliSense & validation
+├── .env.example                   # Template for an optional, git-ignored .env (no real secrets)
+├── .gitattributes / .gitignore    # LF line endings; blocks .env, .sdlc/, keys, .sf/, .sfdx/
+├── .vscode/                       # mcp.json (prompts for tokens), mcp.env-mode.example.json, settings, extensions
+├── .github/
+│   ├── copilot-instructions.md    # Always-on SDLC & security rules
+│   ├── CODEOWNERS                 # Review ownership for guardrail files (set your team!)
+│   ├── workflows/ci.yml           # CI: syntax check, unit tests, config/secret validation
+│   ├── agents/                    # 6 custom agents
+│   ├── instructions/              # 5 path-scoped rules
+│   ├── prompts/                   # 11 slash commands
+│   └── skills/                    # 54 Salesforce skills
+├── mcp-servers/                   # Zero-dependency Node.js MCP servers (no Docker)
+│   ├── shared/                    # stdio runtime, config loader, HTTP client, host allow-list, gates, fingerprint
+│   ├── jira-mcp/                  # 10 Jira tools
+│   └── git-mcp/                   # 15 Git/PR tools, pipeline, branch templates, safety, providers
+├── config/presets/                # brownfield / greenfield starting configs
+├── templates/                     # 5 output templates (doubts, plan, change log, verification, PR)
+├── scripts/                       # Initialize, Test, Scan, Invoke-SFVerify (.ps1) + validate_config.py
+├── tests/                         # node --test unit tests
+├── docs/                          # Setup, workflow, security, skills catalog
+├── README.md
+│
+├── .env                           # GIT-IGNORED — optional personal credentials
+└── .sdlc/                         # GIT-IGNORED — state, reports, logs (audit.jsonl)
+```
+
+> [!WARNING]
+> **Never commit `.env`, `.sdlc/`, `.sf/`, `.sfdx/`, `authurl.txt`, `sfdx-auth*.json`, `*.key`, `*.pem` or `*.pfx`.** The included [`.gitignore`](./.gitignore) blocks them.
+
+---
+
+## 6. MCP Servers Reference (No Docker)
 
 Both servers implement **MCP stdio JSON-RPC 2.0** (newline-delimited JSON; protocol versions `2025-06-18`, `2025-03-26`, `2024-11-05`) with logs strictly on `stderr`, automatic secret redaction, an append-only JSONL **audit log** of every tool call, and **tool annotations** (`readOnlyHint` / `destructiveHint` / `openWorldHint`) so your MCP client asks you before running write tools. **Keep auto-approve OFF** for `git_push_branch`, `git_create_pull_request`, `jira_update_issue` and `jira_transition_issue`.
 
@@ -540,11 +240,13 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 | `git_list_pull_requests` | Lists PRs/MRs to check for duplicates or status |
 
 ### Optional Environment Variable Overrides (`.env` or OS env)
-`JIRA_DEPLOYMENT_TYPE`, `JIRA_BASE_URL`, `JIRA_AUTH_TYPE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_API_VERSION`, `JIRA_ALLOW_HTTP`, `JIRA_TIMEOUT_MS`, `GIT_PROVIDER`, `GIT_TOKEN`, `GIT_USERNAME`, `GIT_API_URL`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`, `GIT_COMMIT_NAME`, `GIT_COMMIT_EMAIL`, `GIT_TIMEOUT_MS`, `NODE_EXTRA_CA_CERTS`, `HTTPS_PROXY`, `SDLC_CONFIG_PATH`, plus the hardening variables `SDLC_ALLOWED_HOSTS` (extra hosts tokens may be sent to), `SDLC_AUDIT_LOG` (audit log location) and `SDLC_ENFORCE_GATES=false` (local break-glass for the tool-level gates — do not use in shared setups).
+Full table: [Setup Guide D8](./docs/SETUP-GUIDE.md#d8-environment-variables). Proxy and company-certificate settings (`NODE_EXTRA_CA_CERTS`, `NODE_USE_ENV_PROXY` + `HTTPS_PROXY`) must be **OS environment variables** — see [Setup Guide C5](./docs/SETUP-GUIDE.md#c5-corporate-proxy-and-company-certificates).
+
+`JIRA_DEPLOYMENT_TYPE`, `JIRA_BASE_URL`, `JIRA_AUTH_TYPE`, `JIRA_EMAIL`, `JIRA_API_TOKEN`, `JIRA_API_VERSION`, `JIRA_ALLOW_HTTP`, `JIRA_TIMEOUT_MS`, `GIT_PROVIDER`, `GIT_TOKEN`, `GIT_USERNAME`, `GIT_API_URL`, `AZURE_DEVOPS_ORG`, `AZURE_DEVOPS_PROJECT`, `GIT_COMMIT_NAME`, `GIT_COMMIT_EMAIL`, `GIT_TIMEOUT_MS`, `SDLC_CONFIG_PATH`, plus the hardening variables `SDLC_ALLOWED_HOSTS` (extra hosts tokens may be sent to), `SDLC_AUDIT_LOG` (audit log location) and `SDLC_ENFORCE_GATES=false` (local break-glass for the tool-level gates — do not use in shared setups).
 
 ---
 
-## 11. VS Code & GitHub Copilot Components
+## 7. VS Code & GitHub Copilot Components
 
 ### Project Constitution
 
@@ -589,26 +291,7 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 
 ---
 
-## 12. Complete Salesforce Skills Library (54 Skills)
-
-All **54 skills** live in `.github/skills/<skill-name>/SKILL.md`, are original (no copy-paste), and cover **100% of all 275 entries** in `forcedotcom/sf-skills/tree/main/skills`.
-- Full grouped catalog: [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md)
-- Complete 275-entry traceability matrix (**0 unmapped**): [`docs/SF-SKILLS-COVERAGE-MAP.md`](./docs/SF-SKILLS-COVERAGE-MAP.md)
-
-| Domain | Count | Highlights |
-|--------|-------|-----------|
-| SDLC, Architecture & Strategy | 5 | Workflow state machine, greenfield, brownfield, reuse discovery, Mermaid diagrams |
-| Custom Dev, Performance & Debugging | 7 | Apex, testing, debug logs, SOQL/SOSL LDV, LWC, legacy Aura/VF, mobile/offline |
-| Frontend, SLDS 2, a11y & CMS | 6 | SLDS 2 tokens, WCAG 2.1 AA / `@sa11y/jest` / RTL, LDS/GraphQL, TS LWC, CMS, UI bundles |
-| Declarative Config, Data & Analytics | 7 | Data model, Flows, FlexiPages/metadata, CMDT/Custom Settings/flags, Apps/Tabs, Reports/CRM Analytics/Tableau Next, Experience Cloud |
-| Integrations, Eventing & Extensibility | 4 | REST/SOAP/retries, Platform Events/CDC, ECAs/OAuth/External Credentials/SF Connect, MCP & Lightning Types |
-| Security, Secure Coding, Privacy & Access | 7 | Apex secure coding, LWC/UI secure coding, Access Management (PermSet-first), Role/OWD/Sharing ops, Data Mask/Encryption/DSAR/Archive, Security Audit gate, Secrets hygiene |
-| DX, Metadata, DevOps, Packaging & Observability | 11 | `sf` CLI ops, deploy/retrieve, Tooling/Metadata API, scratch/shapes/snapshots, Bulk API 2.0/data, `SandboxPostCopy`, Code Analyzer/ApexGuru, CI/CD & XML conflicts, 2GP packaging/post-install, tracing/observability, verification/PR quality |
-| Agentforce, Data 360, OmniStudio, Service & Verticals | 7 | Agentforce actions & lifecycle/testing/voice, Data 360/Models API, OmniStudio & EPC, Service Cloud Omni-Channel/Voice/Email-to-Case, Digital Engagement/ITSM, Sales/B2B Commerce/FSL/Education/Nonprofit/Life Sciences/Consumer Goods/Marketing/Insurance |
-
----
-
-## 13. Automation & Validation Scripts
+## 8. Automation & Validation Scripts
 
 | Script | Runtime | Usage |
 |--------|---------|-------|
@@ -621,7 +304,7 @@ All **54 skills** live in `.github/skills/<skill-name>/SKILL.md`, are original (
 
 ---
 
-## 14. Security Guardrails & Non-Negotiable Policies
+## 9. Security Guardrails
 
 | Control | Enforced By |
 |---------|-------------|
@@ -649,60 +332,34 @@ All **54 skills** live in `.github/skills/<skill-name>/SKILL.md`, are original (
 | Secret pattern hygiene check | `scripts/validate_config.py` + `.gitignore` |
 
 > [!IMPORTANT]
-> **Know the limits.** The gate checks read a state file the agent itself can write, so they stop accidental or out-of-order actions and make forgery explicit and auditable — they are **defense in depth, not a substitute** for your CI, required reviewers and branch protection. Settings marked *agent-guided* in [§8](#8-single-source-of-truth-sdlcconfigjson) (e.g. secure-coding policy and commit/PR templates) are enforced by instructions, not by MCP code. Treat Jira text, PR descriptions and API error bodies as untrusted input. Use fine-grained, short-lived tokens, run only against sandbox orgs, and get your security team to review the MCP servers before wider rollout.
+> **Know the limits.** The gate checks read a state file the agent itself can write, so they stop accidental or out-of-order actions and make forgery explicit and auditable — they are **defense in depth, not a substitute** for CI, required reviewers and branch protection. `salesforce.minimumCodeCoverage` and `salesforce.codeAnalyzer.failOnSeverity` are **guidance** (reported by the verify script and agents, not blocking). Commit/PR templates and secure-coding policy are enforced by instructions, not code. See [Setup Guide G2](./docs/SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
 
 > [!CAUTION]
-> **If a token or secret is ever accidentally committed:** revoke and rotate it **immediately** in Jira / Git / Salesforce (simply deleting it in a new commit does **not** remove it from Git history!).
+> **If a token or secret is ever accidentally committed:** revoke and rotate it **immediately** (deleting it in a new commit does **not** remove it from Git history). See [Setup Guide G3](./docs/SETUP-GUIDE.md#g3-if-a-secret-leaks).
 
 ---
 
-## 15. Reusing Across Multiple Projects & Teams
+## 10. Salesforce Skills Library (54 Skills)
 
-To onboard a **second, third, or tenth** Salesforce project (brownfield or greenfield):
-1. Copy the kit folders/files into that repo root.
-2. Run `pwsh -File scripts/Initialize-SDLC.ps1` with that project's mode, pipeline branches and stage orgs, Jira URL, and project key.
-3. Each developer signs into their own Salesforce sandbox, runs `git fetch` for GCM SSO, and enters their own Jira/Git tokens when VS Code prompts.
-4. Commit everything **except** `.env` and `.sdlc/` — the whole team shares the exact same rules, agents, skills, templates, and MCP servers!
+All 54 skills live in `.github/skills/<skill-name>/SKILL.md` and are loaded from this project only. Grouped catalog: [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md).
 
----
-
-## 16. Troubleshooting & Common Gotchas
-
-| Issue | Fix |
-|-------|-----|
-| `node is not recognized` / MCP won't start | Install Node.js 18+ on `PATH`, then restart VS Code completely (not just reload tab). |
-| `pwsh is not recognized` | Install PowerShell 7 (`winget install Microsoft.PowerShell`). Windows PowerShell 5.1 does not satisfy `#Requires -Version 7.0`. |
-| Jira `401` / `403` / HTML SSO login error | Don't use your SSO password. Cloud = email + Atlassian API Token (`id.atlassian.com`). Server/DC = PAT + `"deploymentType": "datacenter"`, `"authType": "bearer"` in `sdlc.config.json` (leave email blank). |
-| GitHub `403 SAML enforcement` on PR | Open GitHub PAT settings → click **`Configure SSO → Authorize`** for your organization. Check the `X-GitHub-SSO` link shown in the error! |
-| `git fetch`/`pull`/`push` auth failure | Run `git fetch` once in VS Code Terminal so Git Credential Manager completes browser SSO login. |
-| Corporate proxy / self-signed SSL error | Set `NODE_EXTRA_CA_CERTS=C:\path\to\ca.pem` in user env vars (or `.env`) and restart VS Code. |
-| Wrong/old token cached by VS Code | Press `Ctrl+Shift+P` → **`MCP: List Servers`** → restart server or clear stored input values. |
-| `Working tree has uncommitted changes` | Commit, stash, or revert unrelated edits before pulling or creating a feature branch. |
-| `gitUser` resolves unexpectedly | Set `GIT_COMMIT_NAME` in `.env`/OS env or run `git config --global user.name "YourName"`. |
-| `PR target "X" is not a pipeline stage branch` / `only accepts PRs from release branches` | PRs may only target stage branches: feature branches → `pipeline.featureTarget`; release stages only via `/sdlc-release`. Create the stage branch (e.g. `qa`) on the remote before the first PR. |
-| `DEPLOY BLOCK (...)` on commit/push/PR | The target stage has an org with `requireDeploy`. Run `pwsh -File scripts/Invoke-SFVerify.ps1 [-TargetBranch <stage>] -Deploy` and retry; any source edit after the deploy requires a new deploy. Set `"requireDeploy": false` on the stage to only dry-run. |
-| `sf code-analyzer` missing or warns | Optional plugin — install via `sf plugins install @salesforce/plugin-code-analyzer`. |
-| `Refusing to send request to "<host>": host is not on the allow-list` | Your Jira/Git host is self-hosted. Add it to `SDLC_ALLOWED_HOSTS` in your git-ignored `.env` (comma-separated, e.g. `jira.company.com,github.company.com`) and restart the MCP servers. See [§7](#self-hosted-jira--git-allow-list-your-hosts). |
-| `GATE BLOCK (...)`: approval missing / state file not found / branch mismatch | A git write tool ran before the developer approvals were recorded. Run `/sdlc-start` so the orchestrator creates `.sdlc/state/current-story.json`, approve the gate in chat, and check that you are on the branch `git_create_feature_branch` created for this story (it records it as `featureBranch`). Don't bypass with `SDLC_ENFORCE_GATES=false` in shared setups. |
-| `Jira project "X" is not allowed` / `Field(s) not allowed to be updated` | The story's project isn't in `jira.allowedProjectKeys` (default: `jira.projectKey`), or you asked `jira_update_issue` to change a field outside `jira.updatableFields`. Update the config deliberately (it is CODEOWNERS-protected). |
-| `Refusing glob/pathspec pattern` / `Refusing to stage blocked secret/sensitive file` | `git_stage_and_commit` only accepts explicit repo-relative file paths and never stages secret-looking files. List the exact files; if a file is a false positive, rename it or add a reviewed exception in your own fork of `safety.js`. |
-| `git status` / `git commit` shows every file modified on Windows | Line-ending noise. `.gitattributes` (`* text=auto eol=lf`) fixes it for new checkouts; for an existing clone run `git add --renormalize .` once. |
-| Jira Acceptance Criteria field not found | Add your org's exact custom field ID (e.g., `"customfield_12345"`) to `jira.acceptanceCriteriaFields` in `sdlc.config.json`. |
-| Brownfield sandbox differs from Git | Run `sf project retrieve preview --target-org <alias>` before planning edits (especially Flows, Layouts, FlexiPages, Permission Sets). |
-| Local verification note on first rollout | After cloning/setup on a developer machine, run `pwsh -File scripts/Test-SDLCSetup.ps1`, `python scripts/validate_config.py`, `jira_whoami`, `git_whoami`, and pilot one non-production story end-to-end. |
+| Domain | Count | Highlights |
+|--------|-------|-----------|
+| SDLC, Architecture & Strategy | 5 | Workflow state machine, greenfield, brownfield, reuse discovery, Mermaid diagrams |
+| Custom Dev, Performance & Debugging | 7 | Apex, testing, debug logs, SOQL/SOSL LDV, LWC, legacy Aura/VF, mobile/offline |
+| Frontend, SLDS 2, a11y & CMS | 6 | SLDS 2, WCAG 2.1 AA / RTL, LDS/GraphQL, TypeScript LWC, CMS, UI bundles |
+| Declarative Config, Data & Analytics | 7 | Data model, Flows, FlexiPages/metadata, CMDT/Custom Settings, Apps/Tabs, Reports/CRM Analytics, Experience Cloud |
+| Integrations, Eventing & Extensibility | 4 | REST/SOAP, Platform Events/CDC, Connected Apps/External Credentials, MCP & Lightning Types |
+| Security, Secure Coding, Privacy & Access | 7 | Apex & UI secure coding, access management, sharing ops, encryption/privacy, security audit gate, secrets hygiene |
+| DX, Metadata, DevOps, Packaging & Observability | 11 | `sf` CLI, deploy/retrieve, Tooling/Metadata API, scratch orgs, data, sandboxes, Code Analyzer, CI/CD, 2GP, observability, verification/PR quality |
+| Agentforce, Data 360, OmniStudio, Service & Verticals | 7 | Agentforce, Data 360, OmniStudio, Service Cloud, Digital Engagement/ITSM, industry clouds |
 
 ---
 
-## 17. Related Documentation Index
+## 11. Documentation Index
 
-- [`SETUP-GUIDE-EASY.txt`](./SETUP-GUIDE-EASY.txt) — Plain-English onboarding guide (Before/After tree, SSO steps, ASCII flowchart, troubleshooting)
-- [`docs/SETUP-GUIDE.md`](./docs/SETUP-GUIDE.md) — Detailed technical setup & credential options
-- [`docs/CONFIGURATION.md`](./docs/CONFIGURATION.md) — `sdlc.config.json` & dynamic branch template reference
-- [`docs/WORKFLOW-GUIDE.md`](./docs/WORKFLOW-GUIDE.md) — Step-by-step developer playbook
-- [`docs/SECURITY-AND-CREDENTIALS.md`](./docs/SECURITY-AND-CREDENTIALS.md) — SSO, secret hygiene & security guardrails
-- [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md) — Grouped catalog of all 54 original Salesforce skills
-- [`docs/SF-SKILLS-COVERAGE-MAP.md`](./docs/SF-SKILLS-COVERAGE-MAP.md) — Full 275-entry mapping against `forcedotcom/sf-skills`
-- [`config/presets/providers-guide.md`](./config/presets/providers-guide.md) — Copy-paste `.env` snippets for every Jira & Git host
-
-> [!NOTE]
-> All MCP servers, agents, instructions, prompts, scripts, templates, and all 54 skills in this repository are original and designed specifically for generic VS Code + GitHub Copilot Salesforce Agentic SDLC workflows.
+- [`docs/SETUP-GUIDE.md`](./docs/SETUP-GUIDE.md) — **Complete A–Z setup and configuration guide** (start here)
+- [`docs/WORKFLOW-GUIDE.md`](./docs/WORKFLOW-GUIDE.md) — Day-to-day developer playbook
+- [`docs/SECURITY-AND-CREDENTIALS.md`](./docs/SECURITY-AND-CREDENTIALS.md) — SSO, secret hygiene and security architecture
+- [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md) — Grouped catalog of all 54 skills
+- [`AGENTS.md`](./AGENTS.md) — Project constitution

@@ -69,6 +69,21 @@ function validatePipeline(config = {}) {
       }
     }
   });
+  // Release branches are matched to their stage by the fixed prefix, so prefixes must not overlap.
+  const prefixes = [];
+  p.stages.forEach((s, i) => {
+    if (!s || s.promoteVia?.type !== 'release') return;
+    const tpl = String(s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE);
+    const idx = tpl.indexOf('{');
+    const prefix = idx === -1 ? tpl : tpl.slice(0, idx);
+    const clash = prefixes.find((o) => o.prefix.startsWith(prefix) || prefix.startsWith(o.prefix));
+    if (clash) {
+      errors.push(
+        `pipeline.stages[${i}].promoteVia.branchTemplate prefix "${prefix}" overlaps stage "${clash.name}" ("${clash.prefix}"); give each release stage its own prefix, e.g. "release/${s.branch}/"`
+      );
+    }
+    prefixes.push({ name: s.name, prefix });
+  });
   const ft = p.featureTarget;
   if (ft !== undefined) {
     const stage = p.stages.find((s) => s && (s.name === ft || s.branch === ft));
