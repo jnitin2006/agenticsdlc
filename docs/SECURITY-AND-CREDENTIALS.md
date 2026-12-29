@@ -37,12 +37,12 @@
 - **Audit log:** every tool call (name, redacted/truncated arguments, outcome) is appended to `.sdlc/logs/audit.jsonl` (override with `SDLC_AUDIT_LOG` to a central location).
 - **`.env` is only read from the project root**, never from parent folders.
 - **Tests & CI:** `node --test tests/*.test.js` (zero dependencies) plus syntax and config validation run in `.github/workflows/ci.yml`. `.github/CODEOWNERS` protects the config, MCP servers, scripts and agent files — replace the placeholder owner with your team and enable "Require review from Code Owners".
-- **Agent-guided vs code-enforced:** sharing, CRUD/FLS, Permission-Set-first and naming rules are enforced by agent instructions, skills and the security reviewer, not by MCP code. Branch routing, approval gates and deploy-before-commit (`pipeline` stages) are code-enforced by the Git MCP server; see the table in the README (§8).
+- **Agent-guided vs code-enforced:** sharing, CRUD/FLS, Permission-Set-first and naming rules are enforced by agent instructions, skills and the security reviewer, not by MCP code. Branch routing, approval gates and deploy-before-commit (`pipeline` stages) are code-enforced by the Git MCP server; see [Setup Guide G2](./SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
 - **Known limits:** the state file is writable by the agent (gates are defense in depth, not the final authority); there is no central audit shipping (point `SDLC_AUDIT_LOG` at a collected location); and tokens are still user-scoped PATs unless your org provides short-lived credentials or a GitHub App.
 
 ### Salesforce CLI Safety (`scripts/Invoke-SFVerify.ps1`)
 - Refuses to execute deploy/verify commands against any org alias in `salesforce.protectedOrgAliases` (`prod`, `production`, etc.).
-- Defaults to `--dry-run` validation.
+- Defaults to `--dry-run` validation. A real deploy happens only with `-Deploy`, which deploys to the pipeline stage org (never a protected alias) and records a source fingerprint for the deploy-before-commit check.
 
 ## 3. Built-In Salesforce Security Gates
 Every story passes through:

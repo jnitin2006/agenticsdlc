@@ -2,6 +2,8 @@
 
 Select **`@sf-sdlc-orchestrator`** in VS Code Copilot Chat (or use the `/sdlc-*` slash commands below). Every decision gate pauses and waits for **you**.
 
+> First-time setup and every configuration option are covered in the [Setup Guide](./SETUP-GUIDE.md).
+
 | Step | Actor | Prompt / Command Example | What Happens |
 |------|-------|--------------------------|--------------|
 | 1 | Developer | `/sdlc-start` (enter `SFDC-123`) | Starts or resumes story in `.sdlc/state/current-story.json` |

@@ -1,6 +1,6 @@
 # Files that control credentials, guardrails and agent behaviour need review from a trusted owner.
 # TODO: replace @jnitin2006 with your platform/security team (e.g. @your-org/platform-security),
-# then enable "Require review from Code Owners" in branch protection for devorg / main.
+# then enable "Require review from Code Owners" in branch protection for every pipeline stage branch (e.g. qa / main).
 
 /sdlc.config.json                 @jnitin2006
 /sdlc.config.schema.json          @jnitin2006

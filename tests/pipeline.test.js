@@ -47,8 +47,16 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
     [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /testLevel must be one of/],
     [withStages([{ name: 'qa', branch: 'qa', testLevel: 'RunLocalTests' }]), /tests need an org/],
     [withStages([{ name: 'qa', branch: 'qa' }, { name: 'm', branch: 'm', promoteVia: { type: 'release', branchTemplate: '{date}' } }]), /fixed prefix/],
+    [withStages([...CONFIG.pipeline.stages, { name: 'prd', branch: 'prd', promoteVia: { type: 'release' } }]), /overlaps stage "main"/],
   ];
   for (const [cfg, re] of cases) assert.match(validatePipeline(cfg).join('; '), re);
+  const distinct = withStages([
+    { name: 'qa', branch: 'qa' },
+    { name: 'uat', branch: 'uat', orgAlias: 'uat_sb', promoteVia: { type: 'release', branchTemplate: 'release/uat/{date}-{time}' } },
+    { name: 'main', branch: 'main', orgAlias: 'demo_sf_dev', promoteVia: { type: 'release', branchTemplate: 'release/main/{date}-{time}' } },
+  ]);
+  assert.deepEqual(validatePipeline(distinct), []);
+  assert.equal(normalizePipeline(distinct).stages[2].promoteVia.cherryPickFrom, 'uat');
   assert.throws(() => normalizePipeline(withStages([])), /non-empty/);
 });
 

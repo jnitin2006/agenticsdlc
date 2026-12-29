@@ -113,6 +113,20 @@ def check_pipeline(cfg: dict, errors: list[str]) -> None:
             tpl = via.get("branchTemplate")
             if vtype == "release" and tpl is not None and not re.match(r"^[^{]+/", str(tpl)):
                 errors.append(f"{label}.promoteVia.branchTemplate must start with a fixed prefix folder, e.g. 'release/'")
+    # Release branches are matched to their stage by the fixed prefix, so prefixes must not overlap.
+    prefixes: list[tuple[str, str]] = []
+    for i, s in enumerate(stages):
+        if not isinstance(s, dict) or (s.get("promoteVia") or {}).get("type") != "release":
+            continue
+        tpl = str(s["promoteVia"].get("branchTemplate") or "release/{targetBranch}-{date}-{time}")
+        prefix = tpl.split("{", 1)[0]
+        clash = next((o for o in prefixes if o[1].startswith(prefix) or prefix.startswith(o[1])), None)
+        if clash:
+            errors.append(
+                f"pipeline.stages[{i}].promoteVia.branchTemplate prefix '{prefix}' overlaps stage '{clash[0]}' ('{clash[1]}'); "
+                f"give each release stage its own prefix, e.g. 'release/{s.get('branch')}/'"
+            )
+        prefixes.append((str(s.get("name")), prefix))
     ft = p.get("featureTarget")
     if ft is not None:
         match = next((s for s in stages if isinstance(s, dict) and ft in (s.get("name"), s.get("branch"))), None)
