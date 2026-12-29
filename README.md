@@ -98,7 +98,7 @@ flowchart TD
 | **5** | Agent | Fetches & pulls the exact branch named by the Developer | `git_pull_branch` | Never guesses branch name |
 | **6** | Agent | Reports pull result: HEAD before/after, updated commits, clean/dirty state, or conflicts | Pull report output | — |
 | **7** | **Developer** | **GATE 2 — Pull OK?** | — | **No** → Developer fixes pull issue & re-prompts (loops to **5**). **Yes** → Proceed. |
-| **8** | Agent | Previews & creates dynamic feature branch from `pipeline.baseBranch` | `git_resolve_branch_names`, `git_create_feature_branch` | Default: `feature/feature-{projectKey}-{issueNumber}-{gitUser}` |
+| **8** | Agent | Previews & creates dynamic feature branch from `pipeline.baseBranch` | `git_resolve_branch_names`, `git_create_feature_branch` | Configured: `{branchType}/{jiraId}-{slug}` |
 | **9** | Agent | Scans repo (and read-only org metadata if connected) for reusable assets | `scripts/Scan-SalesforceReuse.ps1`, `sf-org-reuse-discovery` | Checks Apex, Triggers, LWC, Aura, Flows, Objects, CMDT, Labels, PermSets, Named Credentials |
 | **10** | Agent | Proposes **Reuse-Before-New** plan (Reuse / Extend / Create New, file list, blast radius, security/access, tests, rollback) | [`templates/implementation-plan.md`](./templates/implementation-plan.md) | Applies `brownfield` or `greenfield` skill |
 | **11** | **Developer** | **GATE 3 — Plan OK?** | — | **No** → Developer requests plan changes (loops to **10**). **Yes** → Proceed to coding. |
@@ -149,8 +149,8 @@ Full detail for every step is in the [Setup Guide](./docs/SETUP-GUIDE.md).
 
 | Flow | Branch | Created From | PR Target | Org deploy before commit/push |
 |------|--------|--------------|-----------|-------------------------------|
-| **Feature** (`/sdlc-start`) | `feature/feature-CRM-123-jdoe` | `main` | `qa` | none (`qa` has no org) |
-| **Release** (`/sdlc-release`) | `release/main-20250601-0905` | `main` + approved cherry-picks from `qa` | `main` | `demo_sf_dev` (`requireDeploy`) |
+| **Feature** (`/sdlc-start`) | `feature/CRM-123-add-account-rating` (Bug → `bugfix/...`, Task → `chore/...`) | `main` | `qa` | none (`qa` has no org) |
+| **Release** (`/sdlc-release`) | `release/qa-main-2025-06-01-0905` | `main` + approved cherry-picks from `qa` | `main` | `demo_sf_dev` (`requireDeploy`) |
 
 Branches, environments, cherry-pick sources and per-environment Apex test levels are all configured in the `pipeline` section of [`sdlc.config.json`](./sdlc.config.json). See [Setup Guide D3](./docs/SETUP-GUIDE.md#d3-pipeline) for every key and [Part E](./docs/SETUP-GUIDE.md#part-e--pipeline-recipes-add-delete-and-change-environments) for add/delete/change recipes.
 

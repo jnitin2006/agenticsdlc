@@ -47,7 +47,12 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
     [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /testLevel must be one of/],
     [withStages([{ name: 'qa', branch: 'qa', testLevel: 'RunLocalTests' }]), /tests need an org/],
     [withStages([{ name: 'qa', branch: 'qa' }, { name: 'm', branch: 'm', promoteVia: { type: 'release', branchTemplate: '{date}' } }]), /fixed prefix/],
-    [withStages([...CONFIG.pipeline.stages, { name: 'prd', branch: 'prd', promoteVia: { type: 'release' } }]), /overlaps stage "main"/],
+    [withStages([...CONFIG.pipeline.stages, { name: 'prd', branch: 'prd', promoteVia: { type: 'release', branchTemplate: 'release/{date}' } }]), /overlaps stage "main"/],
+    [withStages([
+      { name: 'qa', branch: 'qa' },
+      { name: 'uat', branch: 'uat', promoteVia: { type: 'release', branchTemplate: 'release/x-{date}' } },
+      { name: 'main', branch: 'main', promoteVia: { type: 'release', branchTemplate: 'release/x-{date}' } },
+    ]), /overlaps stage "uat"/],
   ];
   for (const [cfg, re] of cases) assert.match(validatePipeline(cfg).join('; '), re);
   const distinct = withStages([
@@ -88,6 +93,26 @@ test('release branches: naming, detection and PR routing rules', () => {
   assert.throws(() => assertPipelinePr(p, 'feature/ABC-1', 'main'), /only accepts PRs from release branches/);
   assert.throws(() => assertPipelinePr(p, name, 'qa'), /only open a PR into its release stage/);
   assert.throws(() => assertPipelinePr(p, 'feature/ABC-1', 'develop'), /not a pipeline stage branch/);
+});
+
+test('release template {source}/{target} tokens give each stage its own prefix', () => {
+  const tpl = 'release/{source}-{target}-{dateIso}-{time}';
+  const cfg = withStages([
+    { name: 'dev', branch: 'bdev' },
+    { name: 'qa', branch: 'bqa' },
+    { name: 'uat', branch: 'buat', promoteVia: { type: 'release', cherryPickFrom: 'bqa', branchTemplate: tpl } },
+    { name: 'prod', branch: 'main', promoteVia: { type: 'release', cherryPickFrom: 'buat', branchTemplate: tpl } },
+  ], { featureTarget: 'dev', lowercaseBranchNames: false });
+  assert.deepEqual(validatePipeline(cfg), [], 'same template, different stage tokens = no overlap');
+  const p = normalizePipeline(cfg);
+  const now = '2026-12-29T17:22:00Z';
+  const uat = renderReleaseBranch(findStage(p, 'uat'), { now });
+  const prod = renderReleaseBranch(findStage(p, 'prod'), { now });
+  assert.equal(uat, 'release/qa-uat-2026-12-29-1722');
+  assert.equal(prod, 'release/uat-prod-2026-12-29-1722');
+  assert.equal(releaseStageForBranch(p, uat).name, 'uat');
+  assert.equal(releaseStageForBranch(p, prod).name, 'prod');
+  assert.throws(() => assertPipelinePr(p, uat, 'main'), /only accepts PRs from release branches \(release\/uat-prod-/);
 });
 
 function makeProject(state) {

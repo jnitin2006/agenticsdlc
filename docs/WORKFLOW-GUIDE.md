@@ -24,7 +24,7 @@ For stages promoted by release branch (default: `qa` → `main`):
 
 | Step | Actor | What Happens |
 |------|-------|--------------|
-| R1 | Agent | `git_preview_release` lists commits in `qa` not yet in `main` and the release branch name (e.g. `release/main-20250601-0905`, UTC) |
+| R1 | Agent | `git_preview_release` lists commits in `qa` not yet in `main` and the release branch name (e.g. `release/qa-main-2025-06-01-0905`, UTC) |
 | R2 | **Developer Gate** | **Release commits OK?** Approve the exact list (drop any you don't want) |
 | R3 | Agent | Records the approved SHAs, then `git_create_release_branch` cuts the branch from `main` and cherry-picks them (`-x`); a conflict rolls everything back and is reported |
 | R4 | Agent | Deploys to the stage org when required (`Invoke-SFVerify.ps1 -TargetBranch main -Deploy`) |

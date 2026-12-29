@@ -70,7 +70,7 @@ This is the **one guide** you need to install, configure, run and look after the
 |------|---------------|
 | **Repository (repo)** | The project folder that Git tracks, shared by the team through a Git host such as GitHub. |
 | **Branch** | A separate line of work inside the repo. `main` and `qa` are branches. |
-| **Feature branch** | Your own branch for one Jira story, for example `feature/feature-CRM-123-jdoe`. |
+| **Feature branch** | Your own branch for one Jira story, for example `feature/CRM-123-add-account-rating`. |
 | **Pull Request (PR)** | A request to copy the changes from one branch into another. A person reviews and merges it. |
 | **Cherry-pick** | Copying one chosen commit from one branch to another, without copying everything else. |
 | **Release branch** | A short-lived branch that collects only the commits you approved for the next environment. |
@@ -120,9 +120,9 @@ The kit ships with this two-stage pipeline:
 
 ```mermaid
 flowchart LR
-    M[(main)] -- "1. cut feature branch" --> F[feature/feature-CRM-123-jdoe]
+    M[(main)] -- "1. cut feature branch" --> F[feature/CRM-123-add-account-rating]
     F -- "2. PR" --> Q[(qa<br/>no Salesforce org)]
-    M -- "3. cut release branch" --> R[release/main-20250601-0905]
+    M -- "3. cut release branch" --> R[release/qa-main-2025-06-01-0905]
     Q -. "4. cherry-pick approved commits" .-> R
     R -- "5. deploy to demo_sf_dev, then PR" --> M2[(main<br/>org: demo_sf_dev)]
 ```
@@ -225,7 +225,7 @@ You can also pass everything on the command line (useful for automation):
 pwsh -File scripts/Initialize-SDLC.ps1 `
   -Mode brownfield `
   -ProjectName "Acme CRM" `
-  -ApiVersion "62.0" `
+  -ApiVersion "67.0" `
   -BaseBranch main `
   -TargetPrBranch qa `
   -TargetOrgAlias "" `
@@ -240,7 +240,7 @@ pwsh -File scripts/Initialize-SDLC.ps1 `
 |-----------|---------|---------|
 | `-Mode` | `brownfield` or `greenfield`; picks the matching preset in [`config/presets/`](../config/presets/) | asked |
 | `-ProjectName` | Project name | asked |
-| `-ApiVersion` | Salesforce API version | `62.0` |
+| `-ApiVersion` | Salesforce API version | `67.0` |
 | `-BaseBranch` | Branch feature branches start from | asked (`main`) |
 | `-TargetPrBranch` | Branch feature PRs go into (the first stage) | asked (`qa`) |
 | `-TargetOrgAlias` | Org of that first stage (leave empty for "no org") | empty |
@@ -573,7 +573,7 @@ The pipeline says where feature branches start, where their Pull Requests go, wh
 | Key | Type | Default | Meaning |
 |-----|------|---------|---------|
 | `baseBranch` | text (required) | — | Branch every feature branch is created from, for example `main`. |
-| `featureBranchTemplate` | text | `feature/feature-{projectKey}-{issueNumber}-{gitUser}` | Naming pattern for feature branches. See [tokens](#branch-name-tokens). |
+| `featureBranchTemplate` | text | `{branchType}/{jiraId}-{slug}` | Naming pattern for feature branches. See [tokens](#branch-name-tokens). |
 | `lowercaseBranchNames` | true/false | `true` if left out (the presets set `false`) | `true` turns generated names into lower case (`CRM` → `crm`). |
 | `slugMaxLength` | number 10–120 | `48` | Longest length of the `{slug}` token (the shortened story title). |
 | `branchTypeMap` | object | Bug/Defect → `bugfix`, Hotfix → `hotfix`, anything else → `feature` | Maps the Jira issue type to the `{branchType}` token, for example `{ "Story": "feature", "Bug": "fix" }`. |
@@ -598,7 +598,7 @@ The pipeline says where feature branches start, where their Pull Requests go, wh
 | `type` | `pr` \| `release` | `pr` | **pr**: feature branches open PRs straight into this stage. **release**: only release branches may open PRs into this stage. A release branch is created from `createFrom` and filled with approved cherry-picks from `cherryPickFrom`. |
 | `createFrom` | branch | this stage's branch | The branch the release branch starts from. |
 | `cherryPickFrom` | branch | the previous stage's branch (required for the first stage) | The branch whose waiting commits are offered for cherry-picking. |
-| `branchTemplate` | text | `release/{targetBranch}-{date}-{time}` | Release branch naming pattern. It must **start with a fixed folder** such as `release/`. If you have more than one release stage, each one needs its **own** fixed start, for example `release/uat/` and `release/main/`. The kit uses this fixed start to work out which stage a release branch belongs to. |
+| `branchTemplate` | text | `release/{targetBranch}-{date}-{time}` | Release branch naming pattern. It must **start with a fixed folder** such as `release/`. The kit works out which stage a release branch belongs to from its **fixed start**: everything before the first date/time token, with the stage tokens (`{source}`, `{target}`, `{stage}`, `{targetBranch}`, `{sourceBranch}`, `{orgAlias}`) filled in. Every release stage needs a different fixed start, so several stages can share one template such as `release/{source}-{target}-{dateIso}-{time}` (`release/qa-uat-...`, `release/uat-prod-...`), or use their own folders such as `release/uat/` and `release/main/`. |
 
 ### Rules the kit checks
 
@@ -611,7 +611,7 @@ The Git MCP server (at start-up) and `validate_config.py` refuse a pipeline when
 - `testLevel` is not one of the four allowed values.
 - A stage's `orgAlias` is listed in `salesforce.protectedOrgAliases`.
 - The first stage is a release stage without `cherryPickFrom`.
-- A release `branchTemplate` does not start with a fixed folder, or two release stages share the same fixed start.
+- A release `branchTemplate` does not start with a fixed folder, or two release stages end up with overlapping fixed starts (after the stage tokens are filled in).
 
 > The kit does **not** check that a `createFrom` or `cherryPickFrom` branch exists. When you rename or delete a stage, update these by hand ([E3](#e3-delete-a-salesforce-environment)).
 
@@ -635,20 +635,38 @@ The Git MCP server (at start-up) and `validate_config.py` refuse a pipeline when
 
 `{gitUser}` is found in this order: the value passed by the agent, then `GIT_COMMIT_NAME`, then `GIT_USERNAME`, then `git config user.name`, then your Windows user name. Spaces and illegal characters are cleaned up (`Jane Doe` → `Jane-Doe`). Empty optional tokens disappear without leaving `//` or `--`.
 
-**Release branch tokens** (`promoteVia.branchTemplate`): `{targetBranch}`, `{stage}`, `{orgAlias}`, `{date}`, `{dateIso}`, `{time}`, `{year}`, `{month}`, `{day}` (all UTC).
+**Release branch tokens** (`promoteVia.branchTemplate`):
+
+| Token | Meaning | Example (`uat` stage, cherry-picks from `qa`) |
+|-------|---------|------------------------------------------------|
+| `{source}` | Name of the stage whose branch is `cherryPickFrom` (or the branch itself if no stage uses it) | `qa` |
+| `{sourceBranch}` | The `cherryPickFrom` branch | `bqa` |
+| `{target}` / `{stage}` | Name of the stage being released into | `uat` |
+| `{targetBranch}` | Branch of the stage being released into | `buat` |
+| `{orgAlias}` | Org alias of the stage | `xuat` |
+| `{date}` / `{dateIso}` / `{time}` / `{year}` / `{month}` / `{day}` | Release time (UTC) | `20261229` / `2026-12-29` / `1722` |
 
 Examples with the default settings:
 
 | Branch | Name |
 |--------|------|
-| Feature | `feature/feature-CRM-5756756-jdoe` |
+| Feature | `feature/CRM-5756756-add-account-rating` |
 | Release into `main` | `release/main-20250601-0905` |
+
+Examples with this repo's `sdlc.config.json` (`branchTypeMap` Story → `feature`, Bug → `bugfix`, Task → `chore`; `slugMaxLength` 30; release template `release/{source}-{target}-{dateIso}-{time}`):
+
+| Branch | Name |
+|--------|------|
+| Story | `feature/CRM-1234-add-account-rating` |
+| Bug | `bugfix/CRM-1250-fix-null-on-save` |
+| Task | `chore/CRM-1260-update-perm-set` |
+| Release into `main` | `release/qa-main-2026-12-29-1722` |
 
 ## D4. `salesforce`
 
 | Key | Type | Default | Enforced? | Meaning |
 |-----|------|---------|-----------|---------|
-| `apiVersion` | text (required) | `"62.0"` | Guidance | API version for new metadata files. |
+| `apiVersion` | text (required) | `"67.0"` | Guidance | API version for new metadata files. |
 | `sourcePaths` | list (required) | `["force-app/main/default"]` | Enforced | Folders that are scanned, verified and deployed. Their content is fingerprinted, so any edit after a deploy needs a new deploy. |
 | `protectedOrgAliases` | list | `["prod", "production"]` | Enforced | Org aliases the kit must **never** deploy to or verify against. A stage `orgAlias` in this list is a settings error. |
 | `testLevel` | test level | `RunSpecifiedTests` (brownfield) / `RunLocalTests` (greenfield) | Enforced | The default Apex test level for every stage org. A stage's own `testLevel` overrides it. |
@@ -774,7 +792,7 @@ Turn on branch protection for `uat` ([B4](#b4-create-the-pipeline-branches-and-p
 sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
 ```
 
-**Step 3 — Add the stage to `sdlc.config.json`.** Put it in the right place in the list (order matters: by default a release stage cherry-picks from the stage **before** it). Because there are now two release stages, give each its **own** fixed start in `branchTemplate`:
+**Step 3 — Add the stage to `sdlc.config.json`.** Put it in the right place in the list (order matters: by default a release stage cherry-picks from the stage **before** it). Because there are now two release stages, give each its **own** fixed start in `branchTemplate` (or give both the shared template `release/{source}-{target}-{dateIso}-{time}`, which fills in the stage names):
 
 ```json
 "stages": [

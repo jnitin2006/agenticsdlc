@@ -29,7 +29,7 @@ READ_STORY -> LIST_DOUBTS -> [GATE: OPEN_QUESTIONS?]
   "projectMode": "brownfield",
   "currentStep": "PROPOSE_PLAN",
   "pulledBranch": "main",
-  "featureBranch": "feature/feature-PROJ-123-jdoe",
+  "featureBranch": "feature/PROJ-123-add-account-rating",
   "openQuestions": [],
   "approvedGates": {
     "openQuestionsResolved": true,

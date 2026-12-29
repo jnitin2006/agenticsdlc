@@ -45,7 +45,7 @@
                   "type": { "type": "string", "enum": ["pr", "release"], "default": "pr", "description": "pr = feature branches PR directly into this stage; release = a release branch is cut from createFrom, approved commits are cherry-picked from cherryPickFrom, and only release branches may PR into this stage." },
                   "createFrom": { "type": "string", "description": "Branch the release branch is created from (default: this stage branch)." },
                   "cherryPickFrom": { "type": "string", "description": "Branch whose pending commits are cherry-picked (default: previous stage branch)." },
-                  "branchTemplate": { "type": "string", "default": "release/{targetBranch}-{date}-{time}", "description": "Release branch template; must start with a fixed folder prefix. Tokens: {targetBranch}, {stage}, {orgAlias}, {date}, {dateIso}, {time} (HHMM UTC), {year}, {month}, {day}." }
+                  "branchTemplate": { "type": "string", "default": "release/{targetBranch}-{date}-{time}", "description": "Release branch template; must start with a fixed folder prefix. Tokens: {source} (cherryPickFrom stage name), {sourceBranch}, {target}/{stage}, {targetBranch}, {orgAlias}, {date}, {dateIso}, {time} (HHMM UTC), {year}, {month}, {day}. The text before the first date/time token, with stage tokens filled in, must differ between release stages." }
                 }
               }
             }

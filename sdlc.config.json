@@ -7,7 +7,9 @@
   },
   "pipeline": {
     "baseBranch": "main",
-    "featureBranchTemplate": "feature/feature-{projectKey}-{issueNumber}-{gitUser}",
+    "featureBranchTemplate": "{branchType}/{jiraId}-{slug}",
+    "branchTypeMap": { "Story": "feature", "Bug": "bugfix", "Task": "chore", "default": "feature" },
+    "slugMaxLength": 30,
     "lowercaseBranchNames": false,
     "featureTarget": "qa",
     "stages": [
@@ -25,13 +27,13 @@
           "type": "release",
           "createFrom": "main",
           "cherryPickFrom": "qa",
-          "branchTemplate": "release/{targetBranch}-{date}-{time}"
+          "branchTemplate": "release/{source}-{target}-{dateIso}-{time}"
         }
       }
     ]
   },
   "salesforce": {
-    "apiVersion": "62.0",
+    "apiVersion": "67.0",
     "sourcePaths": [
       "force-app/main/default"
     ],
