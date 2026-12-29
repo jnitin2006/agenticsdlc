@@ -190,9 +190,16 @@ It will ask you 4 easy questions:
      - Pick 2 (greenfield) if you are building a BRAND-NEW Salesforce project.
   2. Project name (example: "Sales CRM Project").
   3. Base branch name (the branch new feature branches start from, usually
-     "master" or "main").
-  4. Target PR branch name (the branch your Pull Requests go into, usually
-     "develop").
+     "main").
+  4. Target PR branch name (the branch your feature Pull Requests go into,
+     for example "qa").
+
+  The kit turns these into a "pipeline" in sdlc.config.json: feature branches
+  start from the base branch and PR into the target branch; releases reach
+  the base branch through a release branch (e.g. release/main-20250601-0905)
+  holding only the commits you approve. Each pipeline stage can have its own
+  Salesforce org ("orgAlias"); if it does, the agent must deploy there
+  successfully before it is allowed to commit or push.
 
 That's it! It saves your answers into a file called "sdlc.config.json".
 
@@ -324,8 +331,9 @@ Then check it worked:
 
     sf org list
 
-Optional: Put that exact alias name in "sdlc.config.json" under:
-    "targetOrgAlias": "my-dev-sandbox"
+Optional: Put that exact alias name in "sdlc.config.json" as the "orgAlias"
+of the pipeline stage it belongs to, for example:
+    { "name": "main", "branch": "main", "orgAlias": "my-dev-sandbox", ... }
 
 
 --------------------------------------------------------------------------------
@@ -340,7 +348,7 @@ In the VS Code Terminal, run these two commands:
 If everything is healthy, you will see [PASS] messages for:
   - Node.js, Git, Salesforce CLI, PowerShell 7
   - sdlc.config.json
-  - VS Code MCP file, 54 Skills, 6 Agents, 10 Prompts
+  - VS Code MCP file, 54 Skills, 6 Agents, 11 Prompts
   - Jira MCP tool connection test
   - Git MCP tool connection test
   - Secret safety check
@@ -429,11 +437,10 @@ COMPLETE FLOW OF EXECUTION (FROM JIRA ID TO PULL REQUEST)
       +--------------------------------+   |
          | No                   | Yes      |
          v                      +---------------------> [17] Create PR
- [16a] Give feedback                       |                 (To promotion branch,
-       (Agent reworks)                     |                  e.g. promotion/
-         |                                 |                  promotion-CRM-
-         +---> (loops back to [12])        |                  5756756-User, and
-                                           |                  posts PR link to
+ [16a] Give feedback                       |                 (To the feature
+       (Agent reworks)                     |                  target branch,
+         |                                 |                  e.g. "qa", and
+         +---> (loops back to [12])        |                  posts PR link to
                                            |                  JIRA!)
 
 
@@ -458,7 +465,7 @@ STEP-BY-STEP EXPLANATION OF WHAT HAPPENS AT EACH STAGE
                    - YES -> Confirm "Pull OK, proceed."
 
   Step 8  (Agent): Previews & creates your feature branch from your configured
-                   base branch (master/main) using the template in
+                   base branch (e.g. main) using the template in
                    sdlc.config.json:
                      feature/feature-{projectKey}-{issueNumber}-{gitUser}
                      Example: feature/feature-CRM-5756756-jdoe
@@ -496,13 +503,17 @@ STEP-BY-STEP EXPLANATION OF WHAT HAPPENS AT EACH STAGE
    it just means an approval is missing - answer the agent's question.)
 
   Step 17 (Agent): Stages ONLY the story files (blocks secrets/.env), commits,
-                   pushes your feature branch, resolves the promotion branch
-                   from sdlc.config.json:
-                     promotion/promotion-{projectKey}-{issueNumber}-{gitUser}
-                     Example: promotion/promotion-CRM-5756756-jdoe
-                   (auto-creates the promotion branch from baseBranch if it
-                    doesn't exist yet and autoCreatePromotionBranch is true),
-                   opens the Pull Request, and posts the PR link back to Jira!
+                   pushes your feature branch, opens the Pull Request into
+                   the feature target branch (e.g. "qa"), and posts the PR
+                   link back to Jira! If that branch has a Salesforce org,
+                   the agent deploys there successfully FIRST, and it always
+                   asks you before committing. It never merges the PR.
+
+  Releasing (e.g. qa -> main): type /sdlc-release. The agent lists the
+                   commits waiting in "qa", you approve exactly which ones go,
+                   it creates a release branch from "main" with only those
+                   commits, deploys to main's org if one is set, and opens a
+                   PR into "main" for you to review and merge.
 
   Note on progress saving:
     The agent saves your current step in ".sdlc\state\current-story.json"
@@ -520,6 +531,7 @@ HANDY SHORTCUT COMMANDS (TYPE "/" IN COPILOT CHAT)
   /sdlc-develop            Build the approved plan & log changes to Jira
   /sdlc-verify             Check changes vs story, AC, tests & security
   /sdlc-pr                 Commit, push, create PR & link it on Jira
+  /sdlc-release            Release approved commits (e.g. qa -> main) via PR
   /sdlc-security-audit     Run a security & access management check anytime
   /sdlc-brownfield-audit   Audit an existing org for reuse & legacy risks
   /sdlc-greenfield-bootstrap   Plan clean setup for a brand-new Salesforce org

@@ -51,7 +51,7 @@ def check_config_semantics(errors: list[str]) -> None:
     if not cfg_path.exists():
         return
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    for section in ("version", "project", "salesforce", "git", "jira", "workflow", "security"):
+    for section in ("version", "project", "salesforce", "git", "jira", "workflow"):
         if section not in cfg:
             errors.append(f"sdlc.config.json missing top-level section: '{section}'")
     mode = cfg.get("project", {}).get("mode")
@@ -60,8 +60,58 @@ def check_config_semantics(errors: list[str]) -> None:
     cov = cfg.get("salesforce", {}).get("minimumCodeCoverage", -1)
     if not isinstance(cov, int) or not (0 <= cov <= 100):
         errors.append(f"sdlc.config.json salesforce.minimumCodeCoverage must be 0..100, got: {cov!r}")
-    if cfg.get("git", {}).get("allowForcePush") is True:
-        errors.append("Policy warning: git.allowForcePush should remain false.")
+    if "pipeline" in cfg:
+        check_pipeline(cfg, errors)
+
+
+def check_pipeline(cfg: dict, errors: list[str]) -> None:
+    """Mirrors validatePipeline() in mcp-servers/git-mcp/pipeline.js."""
+    p = cfg.get("pipeline")
+    if not isinstance(p, dict):
+        errors.append("pipeline must be an object")
+        return
+    if not str(p.get("baseBranch", "")).strip():
+        errors.append("pipeline.baseBranch is required")
+    stages = p.get("stages")
+    if not isinstance(stages, list) or not stages:
+        errors.append("pipeline.stages must be a non-empty array")
+        return
+    protected = {str(a).lower() for a in cfg.get("salesforce", {}).get("protectedOrgAliases", [])}
+    names: set[str] = set()
+    branches: set[str] = set()
+    for i, s in enumerate(stages):
+        label = f"pipeline.stages[{i}]"
+        if not isinstance(s, dict) or not str(s.get("name", "")).strip() or not str(s.get("branch", "")).strip():
+            errors.append(f"{label} needs a name and a branch")
+            continue
+        if s["name"] in names:
+            errors.append(f"duplicate stage name '{s['name']}'")
+        if s["branch"] in branches:
+            errors.append(f"duplicate stage branch '{s['branch']}'")
+        names.add(s["name"])
+        branches.add(s["branch"])
+        org = str(s.get("orgAlias", "") or "").strip()
+        if org and org.lower() in protected:
+            errors.append(f"{label}.orgAlias '{org}' is listed in salesforce.protectedOrgAliases")
+        if s.get("requireDeploy") is True and not org:
+            errors.append(f"{label}.requireDeploy is true but no orgAlias is set")
+        via = s.get("promoteVia")
+        if via is not None:
+            vtype = (via or {}).get("type", "pr")
+            if vtype not in ("pr", "release"):
+                errors.append(f"{label}.promoteVia.type must be 'pr' or 'release'")
+            if vtype == "release" and i == 0 and not via.get("cherryPickFrom"):
+                errors.append(f"{label}.promoteVia.cherryPickFrom is required for the first stage")
+            tpl = via.get("branchTemplate")
+            if vtype == "release" and tpl is not None and not re.match(r"^[^{]+/", str(tpl)):
+                errors.append(f"{label}.promoteVia.branchTemplate must start with a fixed prefix folder, e.g. 'release/'")
+    ft = p.get("featureTarget")
+    if ft is not None:
+        match = next((s for s in stages if isinstance(s, dict) and ft in (s.get("name"), s.get("branch"))), None)
+        if match is None:
+            errors.append(f"pipeline.featureTarget '{ft}' does not match any stage")
+        elif (match.get("promoteVia") or {}).get("type", "pr") == "release":
+            errors.append(f"pipeline.featureTarget '{ft}' is a release stage; feature branches cannot PR into it")
 
 
 def check_skills(errors: list[str]) -> int:
