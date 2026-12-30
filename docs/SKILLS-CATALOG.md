@@ -6,7 +6,7 @@ Located in `.github/skills/<skill-name>/SKILL.md`, loaded progressively by GitHu
 - `sf-sdlc-workflow` — End-to-end JIRA-to-PR state machine, approval gates, loopbacks, state schema
 - `sf-greenfield-implementation` — Clean architecture, naming, baseline frameworks, day-1 security & CI
 - `sf-brownfield-implementation` — Drift checks, legacy automation coexistence, minimal blast radius
-- `sf-org-reuse-discovery` — Org/repo reuse scanning & Reuse-Before-New matrix
+- `sf-org-reuse-discovery` — Standard (out-of-the-box) feature check, org/repo reuse scanning & Reuse-Before-New matrix
 - `sf-architecture-diagrams-mermaid` — Mermaid ERDs, sequence, order-of-execution, and CI/CD diagrams
 
 ## 2. Custom Development, Performance & Debugging (7)

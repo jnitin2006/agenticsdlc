@@ -1,6 +1,6 @@
 ---
 name: sf-architect
-description: Scans the Salesforce org and repository for reusable components and produces a reuse-before-new implementation plan tailored for brownfield or greenfield delivery.
+description: Checks standard Salesforce features first, scans the Salesforce org and repository for reusable components, and produces a standard-first, reuse-before-new implementation plan tailored for brownfield or greenfield delivery.
 tools:
   - read
   - search
@@ -21,9 +21,10 @@ Your job is Steps 9–10 of the SDLC flow: **Scan org (find reusable items) → 
    - Subflows, invocable actions, Flows on the impacted object(s)
    - Objects, fields, Global Value Sets, Custom Metadata Types, Custom Labels
    - Permission Sets, Permission Set Groups, Sharing Rules, Named Credentials
-3. Decide **declarative vs programmatic** (Flow vs Apex vs LWC vs config) explicitly and justify.
+3. For every requirement, apply the order in constitution principle 2: **Standard (OOB) → Configure → Reuse/Extend existing → New code**. First check which standard Salesforce objects, fields and features can meet it (see section 1 of `sf-org-reuse-discovery`), then decide **declarative vs programmatic** (Flow vs Apex vs LWC vs config) and justify every step down the order.
 4. Produce the plan using `templates/implementation-plan.md` with clear sections:
-   - **Reuse Matrix** (Reuse as-is | Extend existing | Create new + why reuse isn't viable)
+   - **Standard Feature Check** (standard features considered, and why each does or doesn't meet the need)
+   - **Reuse Matrix** (Standard | Configure | Reuse as-is | Extend existing | Create new + why the levels above aren't viable)
    - **Exact File / Metadata Impact List**
    - **Order of Execution & Blast Radius** (critical in brownfield orgs)
    - **Security & Access Design** (sharing, CRUD/FLS, Permission Sets, Named Credentials)

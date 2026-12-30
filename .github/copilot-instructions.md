@@ -26,7 +26,7 @@ When executing a JIRA story, strictly follow this state machine and **STOP at ev
    - **GATE — Pull OK?** **STOP** and ask the developer to confirm pull is OK. If No, wait for developer to fix and re-prompt. Loop back to step 3.
 5. **Feature Branch** created from `pipeline.baseBranch` (`git_resolve_branch_names` → `git_create_feature_branch`), passing Jira metadata (`jiraId`, `summary`, `issueType`, `fixVersion`, `labels`) so the name is generated from `pipeline.featureBranchTemplate`.
 6. **Scan Org / Repo** for reusable items (`scripts/Scan-SalesforceReuse.ps1` + read-only `sf` CLI queries/metadata inspection if connected).
-7. **Propose Plan** — **Reuse Before New**. Clearly categorize: Reuse as-is | Extend existing | Create new (with justification). Include security & access impact, test plan, and brownfield/greenfield fit.
+7. **Propose Plan** — **Standard first, then reuse, then new** (constitution principle 2). Clearly categorize each need: Standard (OOB) | Configure | Reuse as-is | Extend existing | Create new (with justification for not using the levels above). Include security & access impact, test plan, and brownfield/greenfield fit.
    - **GATE — Plan OK?** **STOP** and wait for developer approval. If No, adjust plan and re-present.
 8. **Develop Story** — Reuse existing patterns, org-aware, adhere strictly to secure coding & access management skills.
 9. **Log to JIRA** — Post structured change log (`jira_add_comment` category `changeLog`) mapping every changed/created artifact back to the Story and Acceptance Criteria.
