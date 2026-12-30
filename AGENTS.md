@@ -23,6 +23,14 @@ These principles apply to every task in this repository. The existing `.github/c
    - **Other areas** (integration, data, DevOps, performance, accessibility, UX): follow Salesforce Well-Architected guidance — idempotent integrations with retries and error handling, source-driven deployments, accessible SLDS-based UI.
 
    This is a strong default, not an absolute rule. When a best practice cannot be followed (for example a brownfield constraint, a platform limit, or an explicit requirement), choose the closest safe alternative, state the deviation and the reason in the plan or change summary, and never relax the security rules in principle 4.
+10. **Talk to people in plain, simple language — crisp, short and complete.** Everything written for a person must be easy for a non-technical reader to follow. This covers chat replies, questions at approval gates, plans, summaries, Jira comments and PR descriptions.
+    - **Crisp:** use everyday words and short sentences. Start with what happened and what you need from the reader.
+    - **Short:** say it once, without filler or repetition. Prefer short lists and small tables to long paragraphs. Leave out jargon and detail the reader does not need.
+    - **Complete:** include everything the reader needs to understand and decide: results, risks, failed or skipped checks, open questions and next steps.
+    - Explain any technical term, Salesforce feature or acronym in a few words the first time you use it.
+    - Keep exact names unchanged (files, branches, fields, commands, error messages) so nothing is lost.
+
+    When short and complete pull against each other, keep the message complete; simple language never means hiding information. Code, metadata and code comments follow normal technical conventions.
 
 ## Amendments
 
