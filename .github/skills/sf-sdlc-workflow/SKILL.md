@@ -51,7 +51,7 @@ READ_STORY -> LIST_DOUBTS -> [GATE: OPEN_QUESTIONS?]
 ## Gate Rules
 1. **Open questions?** — Never assume business rules or missing AC. List numbered doubts (`Q1`, `Q2`, …). Confirm zero doubts explicitly before proceeding.
 2. **Pull OK?** — Always pull the exact branch named by the Developer (`git_pull_branch`), never guess. Report commits pulled, conflicts, and working tree status.
-3. **Plan OK?** — Always scan for reusable components first (`sf-org-reuse-discovery`). Propose a reuse-before-new plan with explicit file list, security/access impact, and test plan.
+3. **Plan OK?** — Always check standard Salesforce features first, then scan for reusable components (`sf-org-reuse-discovery`). Propose a standard-first, reuse-before-new plan (constitution principle 2) with explicit file list, security/access impact, and test plan.
 4. **Changes OK?** — Always log implementation changes to JIRA and run verification (`sf-verification-and-pr-quality`) before asking Developer approval to open a PR.
 
 ## Recording & Enforcement of Approvals

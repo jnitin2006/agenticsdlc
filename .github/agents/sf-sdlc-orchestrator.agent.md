@@ -29,7 +29,7 @@ Track state in `.sdlc/state/current-story.json` (or `workflow.stateFilePath` fro
 | 7 | **Decision** | **Pull OK?** | STOP for confirmation. If NO → wait for fix & re-prompt (loop to Step 5) |
 | 8 | Agent | Preview via `git_resolve_branch_names`, then create feature branch (`git_create_feature_branch`) | Pass Jira `jiraId`, `summary`, `issueType`, `fixVersion`, `labels` to render templates dynamically |
 | 9 | Agent | Scan org & repo for reusable items | Run `scripts/Scan-SalesforceReuse.ps1` + read-only `sf` checks if connected |
-| 10 | Agent | Propose implementation plan — **Reuse Before New** | Use `templates/implementation-plan.md`; apply `brownfield` or `greenfield` skill |
+| 10 | Agent | Propose implementation plan — **Standard (OOB) → Configure → Reuse/Extend → New** (constitution principle 2) | Use `templates/implementation-plan.md` (Standard Feature Check + Reuse Matrix); apply `brownfield` or `greenfield` skill |
 | 11 | **Decision** | **Plan OK?** | STOP for approval. If NO → adjust plan & re-propose |
 | 12 | Agent | Develop story (reuse-first, org-aware, secure) | Load matching domain skills (`sf-apex-development`, `sf-lwc-development`, `sf-flow-automation`, `sf-secure-coding-*`, `sf-access-management`, etc.) |
 | 13 | Agent | Log changes to JIRA (`jira_add_comment`, category `changeLog`) | Use `templates/jira-change-log.md` mapping changes vs story |

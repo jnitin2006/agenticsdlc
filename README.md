@@ -38,7 +38,7 @@ All agent work in this repository follows the project constitution in [`AGENTS.m
 | **Brownfield + Greenfield** | Dedicated presets, instructions, and skills for both existing legacy orgs (reuse-first, drift checks, minimal blast radius) and brand-new orgs (clean layering, naming, Permission Set-first baseline). |
 | **Per-User Credentials & SSO-Safe** | Supports VS Code OS Keychain prompts (`${input:...}`), git-ignored `.env`, OS env vars, Git Credential Manager (GCM) browser SSO, SSO-authorized PATs, OAuth Bearer tokens, and automatic SSO redirect detection. Tokens are only ever sent to an **allow-list of hosts** (`SDLC_ALLOWED_HOSTS`, see the [Setup Guide C4](./docs/SETUP-GUIDE.md#c4-company-hosted-jira-or-git-allow-your-hosts)). |
 | **Human-in-the-Loop** | Strictly pauses at **4 mandatory approval gates** before pulling/branching, coding, or creating Pull Requests. Never auto-approves on behalf of the developer. The git MCP tools also **refuse to branch, commit, push or open a PR** until the matching approvals are recorded in the state file for the current branch (see [§9](#9-security-guardrails)). |
-| **Reuse Before New** | Scans repo (and org when connected) to reuse existing Apex, LWCs, Flows, Fields, Custom Metadata, Labels, and Permission Sets before creating anything new. |
+| **Standard First, Reuse Before New** | Checks standard (out-of-the-box) Salesforce features and declarative configuration first, then scans the repo (and org when connected) to reuse existing Apex, LWCs, Flows, Fields, Custom Metadata, Labels, and Permission Sets before creating any new code. |
 | **Security by Default** | Enforces `with sharing`/`inherited sharing`, `WITH USER_MODE`/CRUD/FLS, Permission Set-first access management, zero hardcoded secrets/IDs, protected branch & prod-org blocks, and pre-PR security review. |
 
 ---
@@ -68,7 +68,7 @@ flowchart TD
         A4["6. Report pull\n(Prompt Developer)"]
         A5["8. Feature branch\n(Created from base branch)"]
         A6["9. Scan org & repo\n(Find reusable items)"]
-        A7["10. Propose plan\n(Reuse before new)"]
+        A7["10. Propose plan\n(Standard first, then reuse)"]
         A8["12. Develop story\n(Reuse, org-aware, secure)"]
         A9["13. Log to JIRA\n(Changes vs story)"]
         A10["14. Verify changes\n(Story, AC, org fit, security)"]
@@ -100,7 +100,7 @@ flowchart TD
 | **7** | **Developer** | **GATE 2 — Pull OK?** | — | **No** → Developer fixes pull issue & re-prompts (loops to **5**). **Yes** → Proceed. |
 | **8** | Agent | Previews & creates dynamic feature branch from `pipeline.baseBranch` | `git_resolve_branch_names`, `git_create_feature_branch` | Configured: `{branchType}/{jiraId}-{slug}` |
 | **9** | Agent | Scans repo (and read-only org metadata if connected) for reusable assets | `scripts/Scan-SalesforceReuse.ps1`, `sf-org-reuse-discovery` | Checks Apex, Triggers, LWC, Aura, Flows, Objects, CMDT, Labels, PermSets, Named Credentials |
-| **10** | Agent | Proposes **Reuse-Before-New** plan (Reuse / Extend / Create New, file list, blast radius, security/access, tests, rollback) | [`templates/implementation-plan.md`](./templates/implementation-plan.md) | Applies `brownfield` or `greenfield` skill |
+| **10** | Agent | Proposes **Standard-First, Reuse-Before-New** plan (Standard / Configure / Reuse / Extend / Create New, file list, blast radius, security/access, tests, rollback) | [`templates/implementation-plan.md`](./templates/implementation-plan.md) | Applies `brownfield` or `greenfield` skill |
 | **11** | **Developer** | **GATE 3 — Plan OK?** | — | **No** → Developer requests plan changes (loops to **10**). **Yes** → Proceed to coding. |
 | **12** | Agent | Develops **only** the approved scope using matching domain & security skills + unit tests | Domain skills (`sf-apex-*`, `sf-lwc-*`, `sf-flow-*`, `sf-secure-coding-*`, etc.) | Zero unrelated refactors |
 | **13** | Agent | Logs structured implementation change report directly as a JIRA comment | `jira_add_comment` (`category: "changeLog"`), [`templates/jira-change-log.md`](./templates/jira-change-log.md) | Maps every change back to Story/AC |
