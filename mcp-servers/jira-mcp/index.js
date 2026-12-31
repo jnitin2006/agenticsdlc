@@ -193,7 +193,7 @@ function normalizeIssue(issue, acFields) {
       created: a.created,
     })),
     description,
-    acceptanceCriteria: extractAcceptanceCriteria(description, f, acFields),
+    acceptanceCriteria: extractAcceptanceCriteria(description, f, acFields, issue.names),
     comments,
     url: `${getJiraSettings().baseUrl}/browse/${issue.key}`,
   };

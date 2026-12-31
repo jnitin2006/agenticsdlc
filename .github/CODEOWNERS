@@ -11,7 +11,12 @@
 /scripts/                         @jnitin2006
 /.github/workflows/               @jnitin2006
 /.github/agents/                  @jnitin2006
-/.github/prompts/                 @jnitin2006
+/.github/prompts/                  @jnitin2006
+/.github/skills/                   @jnitin2006
+/.github/instructions/             @jnitin2006
+/.github/pull_request_template.md  @jnitin2006
 /.github/copilot-instructions.md  @jnitin2006
 /.github/CODEOWNERS               @jnitin2006
 /.gitattributes                   @jnitin2006
+/.gitignore                       @jnitin2006
+/templates/                       @jnitin2006

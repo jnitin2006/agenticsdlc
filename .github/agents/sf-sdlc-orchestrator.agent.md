@@ -33,10 +33,10 @@ Track state in `.sdlc/state/current-story.json` (or `workflow.stateFilePath` fro
 | 11 | **Decision** | **Plan OK?** | STOP for approval. If NO → adjust plan & re-propose |
 | 12 | Agent | Develop story (reuse-first, org-aware, secure) | Load matching domain skills (`sf-apex-development`, `sf-lwc-development`, `sf-flow-automation`, `sf-secure-coding-*`, `sf-access-management`, etc.) |
 | 13 | Agent | Log changes to JIRA (`jira_add_comment`, category `changeLog`) | Use `templates/jira-change-log.md` mapping changes vs story |
-| 14 | Agent | Verify changes (Story, AC, org fit, tests, security gate) | Run `scripts/Invoke-SFVerify.ps1` when org is connected + `sf-security-audit-compliance` |
+| 14 | Agent | Verify changes (Story, AC, org fit, tests, security gate) | Run `scripts/Invoke-SFVerify.ps1 -TestClasses "<story test classes>"` when org is connected + `sf-security-audit-compliance`; check coverage ≥ `salesforce.minimumCodeCoverage` |
 | 15 | Agent | Show summary to Developer | Use `templates/verification-summary.md` |
 | 16 | **Decision** | **Changes OK?** | STOP for approval. You may ask for the commit in the same question if it lists the exact files, deploy org, commit message and PR target. If NO → apply feedback and loop to Step 12 → 13 → 14 → 15 |
-| 17 | Agent | Deploy to the org of the `featurePullRequestTarget` environment if it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy`), then — after the Developer confirms the commit (at Step 16 or separately) — commit explicit files, push, and open the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) | Plain-English title (`<Jira ID>: <what changes>`) and description starting with the plain-English part of `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
+| 17 | Agent | Deploy to the org of the `featurePullRequestTarget` environment if it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy -TestClasses "<story test classes>"`), then — after the Developer confirms the commit (at Step 16 or separately) — commit explicit files, push, and open the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) | Plain-English title (`<Jira ID>: <what changes>`) and description starting with the plain-English part of `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
 
 ## Release Promotion (separate flow, `/sdlc-release`)
 For environments with `promotion.method = "releaseBranch"` (e.g. `qa` → `main`):

@@ -25,6 +25,7 @@ This is the **one guide** you need to install, configure, run and look after the
   - [B5. Set up CI and code owners](#b5-set-up-ci-and-code-owners)
   - [B6. Commit the kit](#b6-commit-the-kit)
 - **Part C — Per-developer setup (everyone)**
+  - [C0. Company single sign-on (SSO): step by step](#c0-company-single-sign-on-sso-step-by-step)
   - [C1. Sign in to Git](#c1-sign-in-to-git)
   - [C2. Create your personal Jira and Git tokens](#c2-create-your-personal-jira-and-git-tokens)
   - [C3. Give your tokens to VS Code](#c3-give-your-tokens-to-vs-code)
@@ -91,7 +92,7 @@ The kit has three layers:
 |-------|------------|----------------|
 | **Rules** | The constitution, global instructions, file-type rules | [`AGENTS.md`](../AGENTS.md), [`.github/copilot-instructions.md`](../.github/copilot-instructions.md), [`.github/instructions/`](../.github/instructions/) |
 | **Brains** | 6 agents, 11 slash commands, 59 Salesforce skills, 5 output templates | [`.github/agents/`](../.github/agents/), [`.github/prompts/`](../.github/prompts/), [`.github/skills/`](../.github/skills/), [`templates/`](../templates/) |
-| **Hands** | Two MCP servers (Jira with 10 tools, Git with 15 tools) and 5 scripts | [`mcp-servers/`](../mcp-servers/), [`scripts/`](../scripts/) |
+| **Hands** | Two MCP servers (Jira with 10 tools, Git with 15 tools) and 6 scripts | [`mcp-servers/`](../mcp-servers/), [`scripts/`](../scripts/) |
 
 Everything is driven by one settings file: [`sdlc.config.json`](../sdlc.config.json).
 
@@ -147,11 +148,11 @@ Every developer needs these on their computer. Each one must be on the `PATH` (y
 |----------|---------|---------|-----|-------------------------|
 | VS Code | Latest | Yes | The editor | `winget install Microsoft.VisualStudioCode` |
 | GitHub Copilot + Copilot Chat extensions | Latest | Yes | The AI agent | Install from the VS Code Extensions view |
-| Node.js | 20 or newer (24+ if you need a proxy, see [C5](#c5-corporate-proxy-and-company-certificates)) | Yes | Runs the two MCP servers and the tests | `winget install OpenJS.NodeJS.LTS` |
+| Node.js | 22 or newer (24+ if you need a proxy, see [C5](#c5-corporate-proxy-and-company-certificates)) | Yes | Runs the two MCP servers and the tests | `winget install OpenJS.NodeJS.LTS` |
 | Git | 2.30 or newer | Yes | Version control | `winget install Git.Git` |
 | Salesforce CLI (`sf`) | v2 | Yes | Log in to orgs, deploy, run tests | `npm install --global @salesforce/cli` |
 | PowerShell 7 (`pwsh`) | 7.0 or newer | Yes | Runs the scripts in `scripts/` | `winget install Microsoft.PowerShell` |
-| Python | 3.11 or newer | Optional | Runs the config and secret checker | `winget install Python.Python.3.12` |
+| Python | 3.11 or newer | Yes | Runs the settings and secret checker (`validate_config.py`), which CI also runs | `winget install Python.Python.3.12` |
 | Salesforce Code Analyzer plugin | Latest | Recommended | Static code scanning | `sf plugins install @salesforce/plugin-code-analyzer` |
 
 > **Note:** Windows PowerShell 5.1 (`powershell`) is **not** enough. The scripts need PowerShell 7 (`pwsh`). In the VS Code terminal, choose the **PowerShell** profile that runs `pwsh`, or start commands with `pwsh -File`.
@@ -160,18 +161,15 @@ When you open the project, VS Code offers the recommended extensions listed in [
 
 ## B2. Add the kit to your Salesforce repository
 
-You can use the kit in two ways:
-
-- **Inside your existing Salesforce DX repository (recommended).** Copy the kit files into the root of your repository.
-- **As a standalone folder.** Open this folder in VS Code directly.
+Copy the kit into the root of your existing Salesforce DX repository. It must contain `sfdx-project.json`; without it the verify and deploy script cannot run. (You can open the kit folder on its own to read or try it, but Salesforce checks will not work there.)
 
 To add the kit to an existing repository, copy these items into the repository root:
 
 | Copy | What it is |
 |------|------------|
 | `.github/agents/`, `.github/instructions/`, `.github/prompts/`, `.github/skills/`, `.github/copilot-instructions.md` | Agents, rules, slash commands, skills |
-| `.github/CODEOWNERS`, `.github/workflows/ci.yml` | Review ownership and CI. **Merge** with yours if you already have them. |
-| `.vscode/mcp.json`, `.vscode/mcp.env-mode.example.json`, `.vscode/settings.json`, `.vscode/extensions.json` | VS Code wiring. **Merge** `settings.json` and `extensions.json` if you already have them. |
+| `.github/CODEOWNERS`, `.github/workflows/ci.yml`, `.github/pull_request_template.md` | Review ownership, CI and the PR description template (keep it identical to `templates/pull-request.md`; a test checks this). **Merge** with yours if you already have them. |
+| `.vscode/mcp.json`, `.vscode/mcp.env-mode.example.json`, `.vscode/settings.json`, `.vscode/extensions.json` | VS Code wiring. **Merge** `settings.json` and `extensions.json` if you already have them, and keep them strict JSON (no comments, no trailing commas), because `validate_config.py` and CI read every `.vscode/*.json` file. |
 | `AGENTS.md` | The project constitution |
 | `mcp-servers/`, `scripts/`, `templates/`, `tests/`, `config/presets/`, `docs/` | Servers, scripts, templates, tests, presets, documentation |
 | `sdlc.config.json`, `sdlc.config.schema.json`, `.env.example`, `README.md` | Settings, settings rules, credentials template, overview |
@@ -290,9 +288,11 @@ Then, on your Git host, turn on branch protection for **every environment branch
 
 The kit already refuses to commit or push directly to environment branches. Branch protection on the Git host is the real final control, so always turn it on.
 
+Also add a rule for `release/*` (or your `releaseBranchName` folder) that blocks force-pushes, so an approved release branch can't be rewritten. The kit only protects the exact branch name `release`, not each release branch.
+
 ## B5. Set up CI and code owners
 
-- **CI:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) checks the MCP server code, runs the unit tests and validates the settings and secrets. It runs on every Pull Request and on pushes to the branches listed under `on.push.branches`. **Keep that list equal to your environment branches** (the default is `main` and `qa`). If you use another CI system, run the same three commands there:
+- **CI:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) checks the kit itself: the MCP server code, the unit tests, and the settings and secrets. It does **not** validate or deploy your Salesforce metadata. For a real pipeline, add your own jobs: a PR check (for example `sf project deploy validate` with tests, signed in with a CI-only JWT login) and a deploy after merge. CI runs on every Pull Request and on pushes to the branches listed under `on.push.branches`. **Keep that list equal to your environment branches** (the default is `main` and `qa`). If you use another CI system, run the same three commands there:
 
   ```bash
   for f in mcp-servers/*/*.js; do node --check "$f"; done
@@ -300,7 +300,7 @@ The kit already refuses to commit or push directly to environment branches. Bran
   python3 scripts/validate_config.py
   ```
 
-- **Code owners:** [`.github/CODEOWNERS`](../.github/CODEOWNERS) makes the settings file, MCP servers, scripts, agents and workflows need review from a trusted owner. Replace the owner in it (`@jnitin2006`) with your platform or security team, then turn on "Require review from Code Owners" in branch protection.
+- **Code owners:** [`.github/CODEOWNERS`](../.github/CODEOWNERS) makes the settings file, MCP servers, scripts, agents, prompts, skills, instructions, templates and workflows need review from a trusted owner. Replace the owner in it (`@jnitin2006`) with your platform or security team, then turn on "Require review from Code Owners" in branch protection.
 
 ## B6. Commit the kit
 
@@ -311,6 +311,165 @@ Commit the kit on a feature branch and open a Pull Request, like any other chang
 # Part C — Per-developer setup (everyone)
 
 Each developer does this **once on their own computer**.
+
+> **Does your company use single sign-on (SSO) for Jira and Git?** Follow [C0](#c0-company-single-sign-on-sso-step-by-step) from top to bottom. It walks you through C1–C7 in the right order for SSO. If not, start at [C1](#c1-sign-in-to-git).
+
+## C0. Company single sign-on (SSO): step by step
+
+**SSO** means you sign in once through a company page (for example Okta, Microsoft Entra ID, Ping or ADFS) instead of a separate password for each tool.
+
+The agent cannot use that sign-in page. It talks to Jira and Git through two helper programs, the **MCP servers**, and they need two things from you:
+
+1. The **address** of your Jira and Git.
+2. A **personal token**: a long, random key that you create once while signed in through SSO. The token works for you without the sign-in page.
+
+> **Never** type your SSO password into VS Code, a `.env` file or the chat. The kit never needs it.
+
+### Step 1. Collect these answers from your tech lead or IT team
+
+| Question | Example answer |
+|----------|----------------|
+| What is our Jira address? Is it Jira Cloud (ends in `.atlassian.net`) or Jira Data Center (our own server)? | `https://yourcompany.atlassian.net` (Cloud) or `https://jira.company.com` (Data Center) |
+| What is our Git host? | GitHub Enterprise Cloud, GitHub Enterprise Server, Azure DevOps, GitLab or Bitbucket Data Center |
+| Are personal tokens allowed for Jira and for Git? How long may they last? | "Yes, up to 90 days" |
+| Do we use a web proxy, or a company certificate that inspects web traffic? | If yes, you also need [C5](#c5-corporate-proxy-and-company-certificates) |
+
+### Step 2. Tech lead only: put the team addresses in `sdlc.config.json`
+
+The tech lead does this once, for the whole team. Developers can skip this step.
+
+```json
+"jira": {
+  "deploymentType": "datacenter",
+  "baseUrl": "https://jira.company.com",
+  "authType": "bearer"
+},
+"git": {
+  "provider": "github",
+  "apiUrl": ""
+}
+```
+
+- **Jira Cloud:** `"deploymentType": "cloud"`, `"authType": "auto"` (signs in with your email and token).
+- **Jira Data Center:** `"deploymentType": "datacenter"`, `"authType": "bearer"` (signs in with the token only).
+- **`git.apiUrl`:** leave it empty unless the kit cannot work out the Git API address from your Git remote. That can happen with GitHub Enterprise Server, self-hosted GitLab, Bitbucket Data Center or Azure DevOps Server. Examples are in the [provider snippets](#provider-snippets).
+- Every setting is explained in the [Config Guide](./CONFIG-GUIDE.md).
+
+### Step 3. Sign in to Git through SSO
+
+Git for Windows includes **Git Credential Manager (GCM)**. GCM opens your company sign-in page and then remembers the login safely in Windows.
+
+```powershell
+git credential-manager --version          # shows a version number if GCM is installed
+git config --global credential.helper manager
+git fetch                                 # a browser window opens: sign in as usual
+```
+
+- After you sign in, `git fetch`, pull and push work without asking again.
+- **Azure DevOps** signs you in with Microsoft Entra ID. **GitHub** opens a GitHub page, and then your company sign-in page.
+- **The terminal asks for a username and password instead of opening a browser:** type your username, then paste your personal Git token from Step 5 as the password. Never type your SSO password.
+- **An old or wrong login is remembered:** open **Windows Credential Manager → Windows Credentials** and remove the entries that start with `git:https://<your Git host>`. Then run `git fetch` again.
+- SSH keys also work if your team uses them.
+
+### Step 4. Create your personal Jira token
+
+**Jira Cloud**
+1. Open <https://id.atlassian.com/manage-profile/security/api-tokens>. Your company sign-in page appears. Sign in.
+2. Click **Create API token**. Name it `Agentic SDLC` and choose an expiry date.
+3. Copy the token now. You cannot see it again.
+4. You will also need the email address you use for Jira.
+
+**Jira Data Center (company server)**
+1. Open your Jira address in the browser and sign in through SSO.
+2. Click your profile picture → **Profile** → **Personal Access Tokens** → **Create token**.
+3. Name it `Agentic SDLC`, choose an expiry date and copy the token.
+4. You do not need an email address.
+
+If the button or menu is missing, your Jira admin has turned tokens off. Ask them to allow them. Do not work around company policy.
+
+### Step 5. Create your personal Git token (only needed to open Pull Requests)
+
+Without a Git token, you can still pull, branch, commit and push, because GCM handles those (Step 3). The agent then gives you a link and the PR text to paste instead of opening the PR for you.
+
+| Git host | How to create the token with SSO |
+|----------|----------------------------------|
+| **GitHub (with SAML SSO)**, **fine-grained token** (recommended) | Sign in through SSO first. Go to **Settings → Developer settings → Personal access tokens → Fine-grained tokens**. Set **Resource owner** to your organization and limit access to this repository. Give **Contents: Read and write** and **Pull requests: Read and write**. Your organization may need to approve the token. Until then it shows as *pending*. |
+| **GitHub (with SAML SSO)**, **classic token** | Create the token with the `repo` scope. Then, in the token list, click **Configure SSO → Authorize** next to your organization. Without this, GitHub answers `403 SAML enforcement`. |
+| **Azure DevOps (Microsoft Entra ID)** | **User settings → Personal access tokens → New token**. Choose your organization and give **Code: Read & write**. |
+| **GitLab (with SSO)** | Sign in through SSO, then **User settings → Access tokens**. Give the `api` scope. |
+| **Bitbucket Data Center** | **Manage account → HTTP access tokens**. Give **Repository write**. |
+
+### Step 6. Allow your company hosts (only for company-hosted Jira or Git)
+
+Skip this step if your Jira address ends in `.atlassian.net` **and** your Git host is `github.com`, `gitlab.com`, `bitbucket.org` or `dev.azure.com`.
+
+Otherwise, create a file named `.env` in the project root. `.env` is git-ignored, so it is never committed. It needs only this one line, with your own hosts:
+
+```env
+SDLC_ALLOWED_HOSTS=jira.company.com,github.company.com
+```
+
+For safety, the kit sends tokens only to hosts on this list ([C4](#c4-company-hosted-jira-or-git-allow-your-hosts)).
+
+### Step 7. Give the address and tokens to VS Code
+
+1. Open **Copilot Chat** and switch to **Agent** mode.
+2. When the `jira` and `git` servers start, VS Code asks four questions:
+
+   | Question | What to enter |
+   |----------|---------------|
+   | **Jira Base URL** | Leave it empty to use the team address from Step 2, or type your Jira address |
+   | **Jira Email** | **Cloud:** your Jira email. **Data Center:** leave it empty. |
+   | **Jira API Token** | The token from Step 4 |
+   | **Git Token** | The token from Step 5, or leave it empty |
+
+3. VS Code saves the answers in Windows Credential Manager, never in a project file. This is [Option A in C3](#option-a--vs-code-asks-you-recommended); Options B and C also work with SSO.
+
+### Step 8. Proxy and company certificates (only if Step 1 said yes)
+
+Follow [C5](#c5-corporate-proxy-and-company-certificates). Typical signs that you need it: `unable to get local issuer certificate` or `self-signed certificate in certificate chain`.
+
+### Step 9. Sign in to Salesforce
+
+Follow [C6](#c6-sign-in-to-your-salesforce-orgs). If Salesforce also uses SSO, use your company's My Domain address so the browser shows the SSO page, for example:
+
+```powershell
+sf org login web --alias demo_sf_dev --instance-url https://yourcompany--dev.sandbox.my.salesforce.com
+```
+
+### Step 10. Check that everything works
+
+```powershell
+pwsh -File scripts/Test-SDLCSetup.ps1
+```
+
+This checks that the servers start. To check that your **sign-in** works, ask in Copilot Chat (Agent mode):
+
+| Ask | Good result |
+|-----|-------------|
+| "Run jira_whoami" | Shows your name and email from Jira |
+| "Run git_whoami" | Shows your Git host (`provider`) and `hasApiToken: true` (or `false` if you skipped Step 5) |
+| "List open pull requests" | Shows a list, which may be empty, and no error |
+
+### When a token expires or you get a new one
+
+Signing out of SSO in the browser does **not** stop a token. A token stops working when it expires, when it is revoked, or when IT changes the rules.
+
+1. Create a new token (Step 4 or Step 5). On GitHub, authorize a classic token for SSO again.
+2. In VS Code, press **Ctrl+Shift+P** → **MCP: List Servers** → choose the server. Clear the stored input or restart the server, then enter the new token.
+
+### SSO problems and fixes
+
+| You see | What it means | Fix |
+|---------|---------------|-----|
+| `SSO login page returned instead of JSON` | The request reached your company sign-in page. The token is missing, wrong or expired, or a password was used. | Create a new token (Step 4 or 5) and enter it again (Step 7) |
+| Jira `401` on Data Center | The token is being sent as email + password | Set `"authType": "bearer"` (Step 2) and leave **Jira Email** empty |
+| `403 SAML enforcement` or `Authorize SSO using: <link>` | The GitHub token is not authorized for your organization | Open the link, or click **Configure SSO → Authorize** (Step 5) |
+| `Refusing to send request to "<host>"` | The host is not on the allow-list | Step 6, then restart the servers |
+| `git fetch` keeps asking for a password | GCM is not being used, or an old login is stored | Step 3 |
+| Certificate errors | A proxy is inspecting web traffic | Step 8 |
+
+More fixes are in [Part H](#part-h--troubleshooting).
 
 ## C1. Sign in to Git
 
@@ -344,10 +503,10 @@ If your company uses single sign-on (SSO), Git Credential Manager (installed wit
 | **GitHub / GitHub Enterprise** | Settings → Developer settings → Personal access tokens. Prefer a **fine-grained** token limited to this repository. | Contents: read/write, Pull requests: read/write |
 | GitHub with **SAML SSO** | After creating the token, click **Configure SSO → Authorize** next to your organization. Without this, GitHub answers `403 SAML enforcement`. | — |
 | **GitLab** (cloud or self-hosted) | User Settings → Access Tokens | `api` |
-| **Bitbucket Cloud** | Personal settings → App passwords. Also set `GIT_USERNAME`. | Pull requests: write |
+| **Bitbucket Cloud** | Atlassian account → Security → **API tokens** (create a token with Bitbucket scopes; app passwords are being retired). Set `GIT_USERNAME` to the username the token needs (usually your Atlassian email). | Pull requests: write |
 | **Bitbucket Server / Data Center** | Manage account → HTTP access tokens | Repository write |
 | **Azure DevOps** | User settings → Personal access tokens | Code: read & write |
-| **No token allowed** | Leave the Git token empty. Pull, branch, commit and push still work through your Git login. When asked to open a Pull Request, the agent gives you the title and description to paste into the Git website. | — |
+| **No token allowed** | Leave the Git token empty. Pull, branch, commit and push still work through your Git login. When asked to open a Pull Request, the agent gives you the title and description to paste, plus a link to the new-PR page (GitHub and GitLab fill in the text for you; Bitbucket Cloud and Azure DevOps fill in only the branches; Bitbucket Server has no link). | — |
 
 ## C3. Give your tokens to VS Code
 
@@ -376,6 +535,8 @@ To change a stored value later: **Ctrl+Shift+P** → **MCP: List Servers** → c
 ### Option C — Windows user environment variables
 
 Set `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` and `GIT_TOKEN` (plus any optional ones from [D8](#d8-environment-variables)) as user environment variables. Use `.vscode/mcp.env-mode.example.json` as in Option B. Restart VS Code afterwards.
+
+If your company uses SSO, the table in [C0](#c0-company-single-sign-on-sso-step-by-step) shows where each address and token goes.
 
 ### Which value wins?
 
@@ -428,8 +589,8 @@ GIT_TOKEN=<your token with api scope>
 **Bitbucket Cloud**
 ```env
 GIT_PROVIDER=bitbucket
-GIT_USERNAME=<your Bitbucket username>
-GIT_TOKEN=<your app password>
+GIT_USERNAME=<the username your API token needs, usually your Atlassian email>
+GIT_TOKEN=<your Bitbucket API token>
 ```
 
 **Bitbucket Server / Data Center**
@@ -518,8 +679,8 @@ node --test tests/*.test.js
 
 | Command | What it checks | Good result |
 |---------|----------------|-------------|
-| `Test-SDLCSetup.ps1` | Node, Git, `sf`, `pwsh` and Python are installed; `sdlc.config.json` reads correctly; `.vscode/mcp.json` exists; skills, agents and prompts are present; both MCP servers start and list their tools; `.env` is not tracked by Git | `[PASS]` on every line (Python may be missing) |
-| `validate_config.py` | Every JSON file, the settings rules (including branches and environments), every skill's header, and a scan for leaked secrets | `PASS: All configs, ...` |
+| `Test-SDLCSetup.ps1` | Node, Git, `sf`, `pwsh` and Python are installed; `sdlc.config.json` reads correctly; `.vscode/mcp.json` exists; skills, agents and prompts are present; both MCP servers start and list their tools; `.env` is not tracked by Git | `[PASS]` on every line |
+| `validate_config.py` | Every JSON file, the settings rules (including branches and environments; needs Node), every skill's header, and a basic secret scan of settings, script and doc files (not Salesforce source) | `PASS: All configs, ...` |
 | `node --test` | The kit's own safety tests | `fail 0` |
 
 Then check your logins inside Copilot Chat (Agent mode, agent **`sf-sdlc-orchestrator`**):
@@ -550,7 +711,7 @@ Key points:
 
 - `sdlc.config.json` is the **only** settings file the agents, MCP servers and scripts read. The presets in `config/presets/` are only starting templates for the setup wizard ([which file do I change?](./CONFIG-GUIDE.md#2-which-file-do-i-change)).
 - VS Code shows help for each setting when you hover over it, and underlines mistakes, using [`sdlc.config.schema.json`](../sdlc.config.schema.json).
-- `python scripts/validate_config.py` checks the file with the same checker the Git MCP server uses at start-up.
+- `python scripts/validate_config.py` runs the full settings check. The Git MCP server re-checks the branch and environment rules every time a tool runs.
 - Secrets never go in this file ([Part C](#part-c--per-developer-setup-everyone)). The file is code-owner protected. **Restart the MCP servers** after changing it.
 - Older settings files (with a `pipeline` section) still work; see [upgrading an old settings file](./CONFIG-GUIDE.md#6-upgrading-an-old-settings-file).
 
@@ -689,7 +850,7 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 
 | What you see | What to do |
 |--------------|-----------|
-| `node is not recognized`, or the MCP servers don't start | Install Node.js 20+ and restart VS Code completely. |
+| `node is not recognized`, or the MCP servers don't start | Install Node.js 22+ and restart VS Code completely. |
 | `pwsh is not recognized` | Install PowerShell 7 (`winget install Microsoft.PowerShell`). Windows PowerShell 5.1 is not enough. |
 | Jira `401`/`403`, or an HTML login page error | Don't use your SSO password. Cloud: email + API token. Server/Data Center: personal access token, with `"deploymentType": "datacenter"` and `"authType": "bearer"`. |
 | GitHub `403 SAML enforcement` | Authorize the token for your organization (**Configure SSO → Authorize**). The error message includes the link. |
@@ -701,8 +862,10 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 | VS Code keeps an old or wrong token | **MCP: List Servers** → restart the server or clear its stored inputs. |
 | `Invalid sdlc.config.json: ...` | Run `python scripts/validate_config.py`, fix the reported rule ([rules the kit checks](./CONFIG-GUIDE.md#39-rules-the-kit-checks)), and restart the servers. |
 | `GATE BLOCK (...)` | An approval is missing, or you are on a different branch than the story's feature branch. Run `/sdlc-start`, answer the agent's gate question, and check out the story branch. Don't bypass it. |
-| `DEPLOY BLOCK (...)` | The target environment needs a deploy first. Run `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment> -Deploy`, then try again. Any file change after the deploy needs a new deploy. |
+| `DEPLOY BLOCK (...)` | The target environment needs a deploy first. Run `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment> -Deploy -TestClasses "<story test classes>"`, then try again. Any file change after the deploy needs a new deploy. |
 | Deploy rejected because of the test level | The recorded deploy ran a weaker test level than the environment needs. Deploy again; with `RunSpecifiedTests`, pass `-TestClasses`. |
+| Verify or deploy fails on Apex tests the story did not touch | Without `-TestClasses`, `RunSpecifiedTests` falls back to `RunLocalTests`, which runs every test in the org. Pass the story's test classes, and ask the org owner to fix the old failing tests. |
+| Git tools are slow (several seconds per call) | Usually antivirus or endpoint scanning of `git.exe`. Ask IT to exclude the repository folder; the kit itself is not slow. |
 | `PR target "X" is not an environment branch` | PRs may only go to environment branches. Feature branches go to `featurePullRequestTarget`; release environments only through `/sdlc-release`. |
 | `only accepts PRs from release branches` | That environment is a release environment. Use `/sdlc-release`. |
 | The first PR fails because the branch doesn't exist | Create the environment branch on the Git host first ([B4](#b4-create-the-pipeline-branches-and-protect-them)). |
@@ -725,9 +888,12 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 - [ ] Kit files copied and `.gitignore` rules merged ([B2](#b2-add-the-kit-to-your-salesforce-repository))
 - [ ] `sdlc.config.json` filled in: mode, branches, environments and sandbox aliases, test levels, Jira address, project key, Acceptance Criteria fields ([B3](#b3-create-the-project-settings-file))
 - [ ] Production aliases listed in `salesforce.protectedOrgAliases`
+- [ ] `jira.projectKey` (or `jira.allowedProjectKeys`) set; if both are empty, the Jira tools can reach every project
+- [ ] Brownfield: the existing Apex tests in each environment sandbox pass, or the team agrees that agents always pass `-TestClasses` (otherwise old failing tests block every verify and deploy)
 - [ ] `python scripts/validate_config.py` passes
 - [ ] Every environment branch exists on the Git host and is protected ([B4](#b4-create-the-pipeline-branches-and-protect-them))
 - [ ] CI runs on every environment branch; `CODEOWNERS` names your team; code-owner review is required ([B5](#b5-set-up-ci-and-code-owners))
+- [ ] Salesforce PR validation and post-merge deploy jobs exist in your CI (the kit's CI only checks the kit) ([B5](#b5-set-up-ci-and-code-owners))
 - [ ] Kit committed through a feature branch and PR ([B6](#b6-commit-the-kit))
 
 **Each developer**

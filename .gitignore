@@ -8,8 +8,16 @@
 *.key
 *.pem
 *.crt
+*.cer
 *.jks
 id_rsa*
+id_ed25519*
+id_ecdsa*
+.npmrc
+.netrc
+credentials*.json
+secrets*.json
+*.tfvars
 sfdx-auth*.json
 authurl*.txt
 *.sfdx-url
@@ -31,9 +39,13 @@ node_modules/
 test-results/
 junit*.xml
 
+.eslintcache
+
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
+.venv/
 
 # OS / IDE local noise
 .DS_Store

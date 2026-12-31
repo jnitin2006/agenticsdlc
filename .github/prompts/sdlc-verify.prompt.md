@@ -5,5 +5,5 @@ agent: sf-qa-verifier
 Execute Steps 14–15 of the SDLC flow for JIRA ID `${input:jiraId:Enter JIRA ID}`:
 1. Inspect `git_diff` vs `branches.createFeatureBranchesFrom`.
 2. Build the AC Traceability Matrix against the JIRA story.
-3. Run verification checks (`scripts/Invoke-SFVerify.ps1`, which targets the org of the `branches.featurePullRequestTarget` environment; an environment without an org reports the dry-run as SKIPPED), plus static/security review.
+3. Run verification checks (`scripts/Invoke-SFVerify.ps1`, which targets the org of the `branches.featurePullRequestTarget` environment; an environment without an org reports the dry-run as SKIPPED), plus static/security review. Always pass the story's test classes (`-TestClasses "ClassOneTest,ClassTwoTest"`); without them a `RunSpecifiedTests` environment falls back to `RunLocalTests` and runs every test in the org. Check that Apex coverage of the changed classes is at least `salesforce.minimumCodeCoverage` (the script does not block on it); report it as PASS, FAIL or SKIPPED (reason).
 4. Present `templates/verification-summary.md` and **STOP at Decision Gate (Changes OK?)**.

@@ -71,8 +71,7 @@
       "labels"
     ],
     "acceptanceCriteriaFields": [
-      "Acceptance Criteria",
-      "customfield_10016"
+      "Acceptance Criteria"
     ],
     "commentPrefixes": {
       "doubts": "[Agentic SDLC - Open Questions]",
