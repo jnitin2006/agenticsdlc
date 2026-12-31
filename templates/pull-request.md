@@ -1,4 +1,20 @@
-## Summary
+<!--
+Title: {{JIRA_ID}}: <what changes, in plain words>   e.g. "CRM-123: Show a rating on each account"
+Write the "In plain English" part so someone who does not code can understand it. No class names, codes or jargon there.
+Release PRs: list every included story in "Stories in this release" and drop the sections that do not apply.
+Remove this comment before opening the PR.
+-->
+## In plain English
+- **What changes:** {{one or two simple sentences}}
+- **Why:** {{the business need from the Jira story}}
+- **Who is affected:** {{users, teams or processes}}
+- **How to check it:** {{simple steps to see the change in the sandbox}}
+- **Risks or things to know:** {{or "None"}}
+
+## Stories in this release (release PRs only)
+- **{{JIRA_ID}}** — {{one plain sentence about what it changes}}
+
+## Technical details
 Implements **{{JIRA_ID}}**: {{SUMMARY}}
 
 - **Mode:** {{brownfield | greenfield}}
