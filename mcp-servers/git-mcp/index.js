@@ -93,10 +93,10 @@ function getGitSettings() {
 
 function describeTarget(s, resolved) {
   if (!s.pipeline || resolved.promotionSource === 'override') return resolved.promotionSource;
-  return `pipeline.featureTarget (${s.pipeline.featureTarget.name})`;
+  return `branches.featurePullRequestTarget (${s.pipeline.featureTarget.name})`;
 }
 
-/** Stage a branch's changes are headed for: its release stage, else the pipeline featureTarget. */
+/** Environment a branch's changes are headed for: its release environment, else branches.featurePullRequestTarget. */
 function stageForSource(s, branch) {
   if (!s.pipeline) return null;
   return releaseStageForBranch(s.pipeline, branch) || s.pipeline.featureTarget;
@@ -113,11 +113,11 @@ async function assertStageDeployment(stage, branch, { requireClean = false } = {
   if (requireClean) {
     const current = await getCurrentBranch();
     if (current !== branch) {
-      throw new Error(`DEPLOY BLOCK (stage "${stage.name}"): check out "${branch}" (current: "${current}") so the deployed source can be compared with what is pushed.`);
+      throw new Error(`DEPLOY BLOCK (environment "${stage.name}"): check out "${branch}" (current: "${current}") so the deployed source can be compared with what is pushed.`);
     }
     const dirty = (await runGit(['status', '--porcelain', '--untracked-files=all', '--', ...sourcePaths])).stdout.trim();
     if (dirty) {
-      throw new Error(`DEPLOY BLOCK (stage "${stage.name}"): uncommitted changes under ${sourcePaths.join(', ')}; what is pushed must be exactly what was deployed. Commit or discard them, then redeploy if needed.`);
+      throw new Error(`DEPLOY BLOCK (environment "${stage.name}"): uncommitted changes under ${sourcePaths.join(', ')}; what is pushed must be exactly what was deployed. Commit or discard them, then redeploy if needed.`);
     }
   }
   const { fingerprint } = computeSourceFingerprint(projectRoot, sourcePaths);
@@ -129,7 +129,7 @@ function assertReleaseSource(s, branch, gate) {
   if (!s.pipeline || !gate?.enforced || gate.release) return;
   const stage = releaseStageForBranch(s.pipeline, branch);
   if (stage) {
-    throw new Error(`GATE BLOCK (release): "${branch}" uses the release prefix of stage "${stage.name}" but is not the release branch recorded by git_create_release_branch.`);
+    throw new Error(`GATE BLOCK (release): "${branch}" uses the release prefix of environment "${stage.name}" but is not the release branch recorded by git_create_release_branch.`);
   }
 }
 
@@ -161,11 +161,11 @@ async function releaseCandidates(s, stage, jiraIds = []) {
 }
 
 function requireReleaseStage(s, stageName) {
-  if (!s.pipeline) throw new Error('No pipeline is configured in sdlc.config.json, so release branches are not available.');
+  if (!s.pipeline) throw new Error('No environments are configured in sdlc.config.json, so release branches are not available.');
   const stage = findStage(s.pipeline, stageName);
   if (!stage || stage.promoteVia.type !== 'release') {
     const names = s.pipeline.stages.filter((st) => st.promoteVia.type === 'release').map((st) => st.name);
-    throw new Error(`"${stageName}" is not a release stage (release stages: ${names.join(', ') || 'none'}).`);
+    throw new Error(`"${stageName}" is not a release environment (environments with promotion.method "releaseBranch": ${names.join(', ') || 'none'}).`);
   }
   return stage;
 }
@@ -459,7 +459,7 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_create_feature_branch',
-    description: 'Create and switch to a new feature branch rendered from featureBranchTemplate and baseBranchTemplate (or explicit overrides).',
+    description: 'Create and switch to a new feature branch named from branches.featureBranchName.pattern, created from branches.createFeatureBranchesFrom (or explicit overrides).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -474,7 +474,7 @@ server.registerTool(
         user: { type: 'string', description: 'Optional developer handle for {user}/{gitUser} (defaults to git config user.name)' },
         gitUser: { type: 'string', description: 'Alias for user ({gitUser})' },
         labels: { type: 'array', items: { type: 'string' } },
-        baseBranch: { type: 'string', description: 'Base branch override (defaults to baseBranchTemplate / git.baseBranch)' },
+        baseBranch: { type: 'string', description: 'Base branch override (defaults to branches.createFeatureBranchesFrom)' },
       },
     },
   },
@@ -661,7 +661,7 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_create_pull_request',
-    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. With a pipeline configured, feature branches target pipeline.featureTarget and release branches target their release stage; any override must be a pipeline stage branch. Without a pipeline, the target is resolved from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
+    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. With environments configured, feature branches target branches.featurePullRequestTarget and release branches target their release environment; any override must be an environment branch. Old configs without environments resolve the target from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
     inputSchema: {
       type: 'object',
       required: ['title', 'body'],
@@ -669,7 +669,7 @@ server.registerTool(
         title: { type: 'string' },
         body: { type: 'string' },
         sourceBranch: { type: 'string', description: 'Defaults to current branch' },
-        targetBranch: { type: 'string', description: 'Optional explicit target (pipeline: must be a stage branch; legacy: overrides promotionBranchRules / promotionBranchTemplate / targetPrBranch)' },
+        targetBranch: { type: 'string', description: 'Optional explicit target (must be an environment branch; old configs: overrides promotionBranchRules / promotionBranchTemplate / targetPrBranch)' },
         jiraId: { type: 'string', description: 'Optional Jira ID for dynamic target resolution' },
         summary: { type: 'string', description: 'Optional summary for dynamic target resolution' },
         issueType: { type: 'string', description: 'Optional Jira issue type (e.g., Story, Bug, Hotfix)' },
@@ -700,8 +700,8 @@ server.registerTool(
       targetResolution = targetBranch
         ? `override (pipeline stage ${targetStage.name})`
         : releaseStage
-          ? `pipeline release stage (${releaseStage.name})`
-          : `pipeline.featureTarget (${defaultStage.name})`;
+          ? `release environment (${releaseStage.name})`
+          : `branches.featurePullRequestTarget (${defaultStage.name})`;
     } else {
       const gitUser = await getEffectiveGitUser(args.gitUser || args.user);
       resolved = resolveBranchNames(s.rawGitConfig, { ...args, gitUser, user: gitUser, targetBranch });
@@ -788,12 +788,12 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_preview_release',
-    description: 'Read-only preview for a release stage: proposed release branch name and the commits on the cherry-pick source branch (e.g. qa) whose changes are not yet on the release base (e.g. main). Show this list to the developer for approval before git_create_release_branch.',
+    description: 'Read-only preview for a release environment (promotion.method "releaseBranch"): proposed release branch name and the commits on the cherry-pick source branch (e.g. qa) whose changes are not yet on the release base (e.g. main). Show this list to the developer for approval before git_create_release_branch.',
     inputSchema: {
       type: 'object',
       required: ['stage'],
       properties: {
-        stage: { type: 'string', description: 'Release stage name or branch from pipeline.stages (e.g., main)' },
+        stage: { type: 'string', description: 'Release environment name or branch from sdlc.config.json environments (e.g., main)' },
         jiraIds: { type: 'array', items: { type: 'string' }, description: 'Optional Jira IDs; only commits mentioning them are listed' },
       },
     },
@@ -805,11 +805,11 @@ server.registerTool(
     return {
       stage: stage.name,
       targetBranch: stage.branch,
-      orgAlias: stage.orgAlias || '(none)',
-      requireDeploy: stage.requireDeploy,
-      testLevel: stage.testLevel || '(none)',
-      createFrom: stage.promoteVia.createFrom,
-      cherryPickFrom: stage.promoteVia.cherryPickFrom,
+      salesforceOrgAlias: stage.orgAlias || '(none)',
+      deployBeforePush: stage.requireDeploy,
+      apexTestLevel: stage.testLevel || '(none)',
+      createReleaseBranchFrom: stage.promoteVia.createFrom,
+      cherryPickCommitsFrom: stage.promoteVia.cherryPickFrom,
       proposedBranch: renderReleaseBranch(stage, { lowercase: s.lowercaseBranchNames }),
       commitCount: commits.length,
       commits,
@@ -822,12 +822,12 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_create_release_branch',
-    description: 'Create a release branch from the release stage createFrom branch and cherry-pick (-x) the developer-approved commits from cherryPickFrom, oldest first. On conflict it aborts, removes the new branch and reports the conflicting commit. Requires approvedGates.releaseApproved and matching state.release.approvedCommits.',
+    description: 'Create a release branch from the release environment\'s createReleaseBranchFrom branch and cherry-pick (-x) the developer-approved commits from cherryPickCommitsFrom, oldest first. On conflict it aborts, removes the new branch and reports the conflicting commit. Requires approvedGates.releaseApproved and matching state.release.approvedCommits.',
     inputSchema: {
       type: 'object',
       required: ['stage', 'commits'],
       properties: {
-        stage: { type: 'string', description: 'Release stage name or branch (e.g., main)' },
+        stage: { type: 'string', description: 'Release environment name or branch (e.g., main)' },
         commits: { type: 'array', items: { type: 'string' }, description: 'Commit SHAs from git_preview_release approved by the developer' },
         branchName: { type: 'string', description: 'Optional explicit release branch name (must keep the template prefix)' },
       },
@@ -852,7 +852,7 @@ server.registerTool(
     if (gate.enforced) {
       const rel = gate.state.release || {};
       if (rel.stage && rel.stage !== stage.name) {
-        throw new Error(`GATE BLOCK (release): approval recorded for stage "${rel.stage}", not "${stage.name}".`);
+        throw new Error(`GATE BLOCK (release): approval recorded for environment "${rel.stage}", not "${stage.name}".`);
       }
       const approved = new Set();
       for (const c of Array.isArray(rel.approvedCommits) ? rel.approvedCommits : []) approved.add(await toFullSha(c));
@@ -921,7 +921,7 @@ server.registerTool(
       createdFrom: `${s.remoteName}/${stage.promoteVia.createFrom}`,
       targetBranch: stage.branch,
       cherryPicked: picked,
-      requireDeploy: stage.requireDeploy,
+      deployBeforePush: stage.requireDeploy,
       nextStep: stage.requireDeploy
         ? `Deploy to "${stage.orgAlias}" (pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch ${stage.branch} -Deploy), then git_push_branch and git_create_pull_request.`
         : 'git_push_branch, then git_create_pull_request.',

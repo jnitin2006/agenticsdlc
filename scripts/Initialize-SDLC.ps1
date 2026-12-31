@@ -8,9 +8,10 @@
 .EXAMPLE
     pwsh -File scripts/Initialize-SDLC.ps1 -Mode brownfield -ProjectName "Acme CRM" -JiraBaseUrl "https://acme.atlassian.net" -BaseBranch main -TargetPrBranch qa -ReleaseOrgAlias demo_sf_dev -ReleaseTestLevel RunLocalTests
 .NOTES
-    Builds pipeline.stages: TargetPrBranch (feature PR stage, org = -TargetOrgAlias) and, when it differs from
-    BaseBranch, a release stage for BaseBranch (org = -ReleaseOrgAlias) fed by cherry-picks from TargetPrBranch.
-    -TargetTestLevel / -ReleaseTestLevel set each stage's Apex test level (default: salesforce.testLevel).
+    Builds the environments list: TargetPrBranch (where feature PRs go, org = -TargetOrgAlias) and, when it
+    differs from BaseBranch, a release environment for BaseBranch (org = -ReleaseOrgAlias) fed by cherry-picks
+    from TargetPrBranch. -TargetTestLevel / -ReleaseTestLevel set each environment's apexTestLevel
+    (default: salesforce.defaultApexTestLevel). Add more environments later with scripts/Edit-SDLCEnvironment.ps1.
 #>
 [CmdletBinding()]
 param(
@@ -83,42 +84,42 @@ $cfg.project.name = $ProjectName
 $cfg.project.mode = $Mode
 $cfg.salesforce.apiVersion = $ApiVersion
 $cfg.git.provider = $GitProvider
-$cfg.pipeline.baseBranch = $BaseBranch
-$cfg.pipeline.featureTarget = $TargetPrBranch
-if ($FeatureBranchTemplate) { $cfg.pipeline.featureBranchTemplate = $FeatureBranchTemplate }
-$stages = @([ordered]@{ name = $TargetPrBranch; branch = $TargetPrBranch; orgAlias = "$TargetOrgAlias" })
+$cfg.branches.createFeatureBranchesFrom = $BaseBranch
+$cfg.branches.featurePullRequestTarget = $TargetPrBranch
+if ($FeatureBranchTemplate) { $cfg.branches.featureBranchName.pattern = $FeatureBranchTemplate }
+$environments = @([ordered]@{ name = $TargetPrBranch; branch = $TargetPrBranch })
+if ($TargetOrgAlias) { $environments[0].salesforceOrgAlias = $TargetOrgAlias }
 if ($TargetTestLevel) {
     if (-not $TargetOrgAlias) { throw '-TargetTestLevel needs -TargetOrgAlias (Apex tests run in an org).' }
-    $stages[0].testLevel = $TargetTestLevel
+    $environments[0].apexTestLevel = $TargetTestLevel
 }
 if ($TargetPrBranch -ne $BaseBranch) {
-    $releaseStage = [ordered]@{
-        name      = $BaseBranch
-        branch    = $BaseBranch
-        orgAlias  = "$ReleaseOrgAlias"
-    }
+    $releaseEnv = [ordered]@{ name = $BaseBranch; branch = $BaseBranch }
+    if ($ReleaseOrgAlias) { $releaseEnv.salesforceOrgAlias = $ReleaseOrgAlias }
     if ($ReleaseTestLevel) {
         if (-not $ReleaseOrgAlias) { throw '-ReleaseTestLevel needs -ReleaseOrgAlias (Apex tests run in an org).' }
-        $releaseStage.testLevel = $ReleaseTestLevel
+        $releaseEnv.apexTestLevel = $ReleaseTestLevel
     }
-    $releaseStage.promoteVia = [ordered]@{
-        type           = 'release'
-        createFrom     = $BaseBranch
-        cherryPickFrom = $TargetPrBranch
-        branchTemplate = $ReleaseBranchTemplate
+    $releaseEnv.promotion = [ordered]@{
+        method                  = 'releaseBranch'
+        createReleaseBranchFrom = $BaseBranch
+        cherryPickCommitsFrom   = $TargetPrBranch
+        releaseBranchName       = $ReleaseBranchTemplate
     }
-    $stages += $releaseStage
+    $environments += $releaseEnv
 } elseif ($ReleaseTestLevel) {
-    throw '-ReleaseTestLevel needs a release stage (TargetPrBranch different from BaseBranch).'
+    throw '-ReleaseTestLevel needs a release environment (TargetPrBranch different from BaseBranch).'
 }
-$cfg.pipeline.stages = $stages
+$cfg.environments = $environments
 $cfg.jira.deploymentType = $JiraDeploymentType
 $cfg.jira.authType = $JiraAuthType
 if ($JiraBaseUrl) { $cfg.jira.baseUrl = $JiraBaseUrl.TrimEnd('/') }
 if ($JiraProjectKey) { $cfg.jira.projectKey = $JiraProjectKey.ToUpper() }
 
 $cfg | ConvertTo-Json -Depth 12 | Set-Content -Path $configPath -Encoding UTF8
-Write-Host "Wrote sdlc.config.json (mode=$Mode, base=$BaseBranch, featureTarget=$TargetPrBranch, stages=$(($stages | ForEach-Object { $_.branch }) -join ' -> '))" -ForegroundColor Green
+Write-Host "Wrote sdlc.config.json (mode=$Mode, feature branches from $BaseBranch, feature PRs to $TargetPrBranch, environments=$(($environments | ForEach-Object { $_.branch }) -join ' -> '))" -ForegroundColor Green
+& node (Join-Path $repoRoot 'mcp-servers/shared/config-cli.js') validate $configPath
+if ($LASTEXITCODE -ne 0) { throw 'The generated sdlc.config.json has problems (see above).' }
 
 # Optional local git-ignored .env creation (never puts secrets into git)
 $envExample = Join-Path $repoRoot '.env.example'

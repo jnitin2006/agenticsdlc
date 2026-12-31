@@ -1,37 +1,43 @@
 {
   "$schema": "./sdlc.config.schema.json",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "project": {
     "name": "Your Salesforce Project",
     "mode": "brownfield"
   },
-  "pipeline": {
-    "baseBranch": "main",
-    "featureBranchTemplate": "{branchType}/{jiraId}-{slug}",
-    "branchTypeMap": { "Story": "feature", "Bug": "bugfix", "Task": "chore", "default": "feature" },
-    "slugMaxLength": 30,
+  "branches": {
+    "createFeatureBranchesFrom": "main",
+    "featurePullRequestTarget": "qa",
     "lowercaseBranchNames": false,
-    "featureTarget": "qa",
-    "stages": [
-      {
-        "name": "qa",
-        "branch": "qa",
-        "orgAlias": ""
+    "featureBranchName": {
+      "pattern": "{branchType}/{jiraId}-{slug}",
+      "branchTypeByIssueType": {
+        "Story": "feature",
+        "Bug": "bugfix",
+        "Task": "chore",
+        "default": "feature"
       },
-      {
-        "name": "main",
-        "branch": "main",
-        "orgAlias": "demo_sf_dev",
-        "testLevel": "RunSpecifiedTests",
-        "promoteVia": {
-          "type": "release",
-          "createFrom": "main",
-          "cherryPickFrom": "qa",
-          "branchTemplate": "release/{source}-{target}-{dateIso}-{time}"
-        }
-      }
-    ]
+      "maxSlugLength": 30
+    }
   },
+  "environments": [
+    {
+      "name": "qa",
+      "branch": "qa"
+    },
+    {
+      "name": "main",
+      "branch": "main",
+      "salesforceOrgAlias": "demo_sf_dev",
+      "apexTestLevel": "RunSpecifiedTests",
+      "promotion": {
+        "method": "releaseBranch",
+        "createReleaseBranchFrom": "main",
+        "cherryPickCommitsFrom": "qa",
+        "releaseBranchName": "release/{source}-{target}-{dateIso}-{time}"
+      }
+    }
+  ],
   "salesforce": {
     "apiVersion": "67.0",
     "sourcePaths": [
@@ -41,7 +47,7 @@
       "prod",
       "production"
     ],
-    "testLevel": "RunSpecifiedTests",
+    "defaultApexTestLevel": "RunSpecifiedTests",
     "minimumCodeCoverage": 85,
     "codeAnalyzer": {
       "enabled": true,
@@ -50,8 +56,6 @@
   },
   "git": {
     "provider": "auto",
-    "apiUrl": "",
-    "remoteName": "origin",
     "commitMessageTemplate": "{jiraId}: {summary}",
     "prTitleTemplate": "{jiraId}: {summary}"
   },
@@ -61,7 +65,11 @@
     "authType": "auto",
     "projectKey": "",
     "allowedProjectKeys": [],
-    "updatableFields": ["summary", "description", "labels"],
+    "updatableFields": [
+      "summary",
+      "description",
+      "labels"
+    ],
     "acceptanceCriteriaFields": [
       "Acceptance Criteria",
       "customfield_10016"
@@ -78,8 +86,6 @@
     "requirePullConfirmation": true,
     "requirePlanApprovalBeforeCoding": true,
     "requireChangesApprovalBeforePr": true,
-    "enforceGatesInTools": true,
-    "stateFilePath": ".sdlc/state/current-story.json",
-    "auditLogPath": ".sdlc/logs/audit.jsonl"
+    "enforceGatesInTools": true
   }
 }

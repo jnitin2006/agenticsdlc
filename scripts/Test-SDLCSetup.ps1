@@ -39,18 +39,23 @@ foreach ($tool in @('node', 'git', 'sf', 'pwsh', 'python')) {
 $configPath = Join-Path $repoRoot 'sdlc.config.json'
 if (Test-Path $configPath) {
     try {
-        $cfg = Get-Content $configPath -Raw | ConvertFrom-Json
-        if ($cfg.PSObject.Properties['pipeline']) {
-            $stages = @($cfg.pipeline.stages)
-            $ok = ($cfg.project.mode -in @('brownfield', 'greenfield')) -and $cfg.pipeline.baseBranch -and $stages.Count -gt 0
-            $flow = ($stages | ForEach-Object { if ($_.PSObject.Properties['orgAlias'] -and $_.orgAlias) { "$($_.branch)[$($_.orgAlias)]" } else { $_.branch } }) -join ' -> '
-            Write-Check 'Config: sdlc.config.json' $ok "mode=$($cfg.project.mode), base=$($cfg.pipeline.baseBranch), stages=$flow"
+        $cli = Join-Path $repoRoot 'mcp-servers/shared/config-cli.js'
+        if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw 'Node.js is required to read sdlc.config.json.' }
+        $problems = @(& node $cli validate $configPath | Where-Object { $_ -match '^(ERROR|WARN)' })
+        $resolved = (& node $cli resolve $configPath 2>$null) | ConvertFrom-Json
+        $cfg = $resolved.config
+        $ok = ($LASTEXITCODE -eq 0) -and -not ($problems -match '^ERROR')
+        if ($resolved.pipeline) {
+            $p = $resolved.pipeline
+            $flow = ($p.stages | ForEach-Object { if ($_.orgAlias) { "$($_.branch)[$($_.orgAlias)]" } else { $_.branch } }) -join ' -> '
+            Write-Check 'Config: sdlc.config.json' $ok "mode=$($cfg.project.mode), feature branches from $($p.baseBranch), feature PRs to $($p.featureTarget.branch), environments=$flow"
         } else {
-            $ok = ($cfg.project.mode -in @('brownfield', 'greenfield')) -and $cfg.git.baseBranch -and $cfg.git.targetPrBranch
-            Write-Check 'Config: sdlc.config.json' $ok "mode=$($cfg.project.mode), base=$($cfg.git.baseBranch), prTarget=$($cfg.git.targetPrBranch) (legacy)"
+            $ok = $ok -and $cfg.git.baseBranch -and $cfg.git.targetPrBranch
+            Write-Check 'Config: sdlc.config.json' $ok "mode=$($cfg.project.mode), base=$($cfg.git.baseBranch), prTarget=$($cfg.git.targetPrBranch) (old layout: consider adding branches + environments)"
         }
+        foreach ($line in $problems) { Write-Host "    $line" -ForegroundColor Yellow }
     } catch {
-        Write-Check 'Config: sdlc.config.json' $false "Invalid JSON: $_"
+        Write-Check 'Config: sdlc.config.json' $false "$_"
     }
 } else {
     Write-Check 'Config: sdlc.config.json' $false 'Missing sdlc.config.json'

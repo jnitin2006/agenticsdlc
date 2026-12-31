@@ -1,52 +1,62 @@
 /**
- * Configurable delivery pipeline (sdlc.config.json -> pipeline).
+ * Delivery flow (sdlc.config.json -> branches + environments, config version 3).
  *
- *   pipeline.baseBranch            branch every feature branch is cut from
- *   pipeline.featureTarget         stage name that feature-branch PRs target
- *   pipeline.stages[]              ordered { name, branch, orgAlias, requireDeploy, testLevel, promoteVia }
- *     promoteVia.type = "pr"       feature branches open PRs straight into the stage (default)
- *     promoteVia.type = "release"  a release branch is cut from createFrom, selected commits are
- *                                  cherry-picked from cherryPickFrom, and only that release branch
- *                                  may open a PR into the stage
+ *   branches.createFeatureBranchesFrom   branch every feature branch is created from
+ *   branches.featurePullRequestTarget    environment whose branch receives feature-branch PRs
+ *   environments[]                       ordered { name, branch, salesforceOrgAlias, deployBeforePush,
+ *                                        apexTestLevel, promotion }
+ *     promotion.method = "pullRequest"   feature branches open PRs straight into the environment (default)
+ *     promotion.method = "releaseBranch" a release branch is created from createReleaseBranchFrom, approved
+ *                                        commits are cherry-picked from cherryPickCommitsFrom, and only that
+ *                                        release branch may open a PR into the environment
  *
- * When `pipeline` is absent the legacy git.* keys (baseBranch, targetPrBranch, promotion*) still work.
+ * Old configs (version 2 `pipeline.stages`) are translated by upgradeConfig(). When neither is present
+ * the legacy git.* keys (baseBranch, targetPrBranch, promotion*) still work.
+ * The normalised result keeps the internal stage shape { name, branch, orgAlias, requireDeploy,
+ * testLevel, promoteVia: { type: "pr" | "release", ... } } used by the MCP tools and gates.
  * Pure functions only (unit-testable).
  */
 'use strict';
 
 const { renderTemplate, formatDateTokens, sanitizeBranchSegment } = require('./branch-template');
 const { TEST_LEVELS } = require('../shared/gates');
+const { upgradeConfig, hasEnvironments } = require('../shared/config-model');
 
 const DEFAULT_RELEASE_TEMPLATE = 'release/{targetBranch}-{date}-{time}';
 const DATE_TOKENS = ['date', 'dateIso', 'time', 'year', 'month', 'day'];
+const METHODS = { pullRequest: 'pr', releaseBranch: 'release' };
 
 function nonEmpty(v) {
   return typeof v === 'string' && v.trim() !== '';
 }
 
+function methodOf(env) {
+  return env?.promotion?.method === undefined ? 'pullRequest' : env.promotion.method;
+}
+
 /** Same rule as the Git MCP server: branch names are lower-cased unless lowercaseBranchNames is false. */
 function lowercaseFor(config = {}) {
-  const p = config.pipeline || {};
-  const v = p.lowercaseBranchNames !== undefined ? p.lowercaseBranchNames : config.git?.lowercaseBranchNames;
+  const c = upgradeConfig(config).config;
+  const v = c.branches?.lowercaseBranchNames !== undefined ? c.branches.lowercaseBranchNames : c.git?.lowercaseBranchNames;
   return v !== false;
 }
 
 /**
- * Release-template tokens that are fixed for a stage (they never change between releases), so they
- * form part of the release-branch prefix: {target}/{stage}, {targetBranch}, {orgAlias},
- * {source} (stage name of cherryPickFrom, or the branch) and {sourceBranch}.
+ * Release-branch-name tokens that are fixed for an environment (they never change between releases),
+ * so they form part of the release-branch prefix: {target}/{stage}, {targetBranch}, {orgAlias},
+ * {source} (environment name of cherryPickCommitsFrom, or the branch) and {sourceBranch}.
  */
-function releaseStageTokens(rawStages, i) {
-  const s = rawStages[i];
-  const sourceBranch = String(s.promoteVia?.cherryPickFrom || rawStages[i - 1]?.branch || '').trim();
-  const sourceStage = rawStages.find((o) => o && String(o.branch || '').trim() === sourceBranch);
+function releaseStageTokens(envs, i) {
+  const s = envs[i];
+  const sourceBranch = String(s.promotion?.cherryPickCommitsFrom || envs[i - 1]?.branch || '').trim();
+  const sourceEnv = envs.find((o) => o && String(o.branch || '').trim() === sourceBranch);
   const name = String(s.name || '').trim();
   return {
     target: name,
     stage: name,
     targetBranch: String(s.branch || '').trim(),
-    orgAlias: String(s.orgAlias || '').trim(),
-    source: sourceStage ? String(sourceStage.name).trim() : sourceBranch,
+    orgAlias: String(s.salesforceOrgAlias || '').trim(),
+    source: sourceEnv ? String(sourceEnv.name).trim() : sourceBranch,
     sourceBranch,
   };
 }
@@ -75,127 +85,139 @@ function computeReleasePrefix(template, tokens, lowercase) {
   return prefix;
 }
 
-/** Returns a list of human-readable problems with config.pipeline (empty = valid or absent). */
+/** Plain-language problems with branches/environments (empty = valid, or legacy git.* config). */
 function validatePipeline(config = {}) {
-  const p = config.pipeline;
-  if (p === undefined) return [];
-  const errors = [];
-  if (!p || typeof p !== 'object') return ['pipeline must be an object'];
-  if (!nonEmpty(p.baseBranch)) errors.push('pipeline.baseBranch is required');
-  if (!Array.isArray(p.stages) || p.stages.length === 0) {
-    errors.push('pipeline.stages must be a non-empty array');
+  const { config: c, problems } = upgradeConfig(config);
+  const errors = [...problems];
+  if (!hasEnvironments(c)) return errors;
+  const b = c.branches;
+  if (!b || typeof b !== 'object' || Array.isArray(b)) {
+    errors.push('branches must be an object, e.g. { "createFeatureBranchesFrom": "main", "featurePullRequestTarget": "qa" }');
+    return errors;
+  }
+  if (!nonEmpty(b.createFeatureBranchesFrom)) {
+    errors.push('branches.createFeatureBranchesFrom is required (the branch every feature branch is created from, e.g. "main")');
+  }
+  const envs = c.environments;
+  if (!Array.isArray(envs) || envs.length === 0) {
+    errors.push('environments must list at least one environment, e.g. [{ "name": "qa", "branch": "qa" }]');
     return errors;
   }
   const names = new Set();
   const branches = new Set();
-  const protectedOrgs = (config.salesforce?.protectedOrgAliases || []).map((a) => String(a).toLowerCase());
-  p.stages.forEach((s, i) => {
-    const label = `pipeline.stages[${i}]`;
+  const protectedOrgs = (c.salesforce?.protectedOrgAliases || []).map((a) => String(a).toLowerCase());
+  envs.forEach((s, i) => {
+    const label = `environments[${i}]`;
     if (!s || !nonEmpty(s.name)) errors.push(`${label}.name is required`);
     if (!s || !nonEmpty(s.branch)) errors.push(`${label}.branch is required`);
     if (!s) return;
-    if (names.has(s.name)) errors.push(`duplicate stage name "${s.name}"`);
-    if (branches.has(s.branch)) errors.push(`duplicate stage branch "${s.branch}"`);
+    if (names.has(s.name)) errors.push(`duplicate environment name "${s.name}"`);
+    if (branches.has(s.branch)) errors.push(`duplicate environment branch "${s.branch}"`);
     names.add(s.name);
     branches.add(s.branch);
-    if (s.orgAlias !== undefined && typeof s.orgAlias !== 'string') errors.push(`${label}.orgAlias must be a string`);
-    if (nonEmpty(s.orgAlias) && protectedOrgs.includes(s.orgAlias.toLowerCase())) {
-      errors.push(`${label}.orgAlias "${s.orgAlias}" is listed in salesforce.protectedOrgAliases`);
+    const org = s.salesforceOrgAlias;
+    if (org !== undefined && typeof org !== 'string') errors.push(`${label}.salesforceOrgAlias must be text`);
+    if (nonEmpty(org) && protectedOrgs.includes(org.toLowerCase())) {
+      errors.push(`${label}.salesforceOrgAlias "${org}" is listed in salesforce.protectedOrgAliases (orgs the tools must never deploy to)`);
     }
-    if (s.requireDeploy === true && !nonEmpty(s.orgAlias)) {
-      errors.push(`${label}.requireDeploy is true but no orgAlias is set`);
+    if (s.deployBeforePush === true && !nonEmpty(org)) {
+      errors.push(`${label}.deployBeforePush is true but no salesforceOrgAlias is set`);
     }
-    if (s.testLevel !== undefined) {
-      if (!TEST_LEVELS.includes(s.testLevel)) errors.push(`${label}.testLevel must be one of ${TEST_LEVELS.join(', ')}`);
-      else if (!nonEmpty(s.orgAlias)) errors.push(`${label}.testLevel is set but no orgAlias is set (tests need an org)`);
+    if (s.apexTestLevel !== undefined) {
+      if (!TEST_LEVELS.includes(s.apexTestLevel)) errors.push(`${label}.apexTestLevel must be one of ${TEST_LEVELS.join(', ')}`);
+      else if (!nonEmpty(org)) errors.push(`${label}.apexTestLevel is set but no salesforceOrgAlias is set (tests need an org)`);
     }
-    const via = s.promoteVia;
-    if (via !== undefined) {
-      const type = via?.type || 'pr';
-      if (!['pr', 'release'].includes(type)) errors.push(`${label}.promoteVia.type must be "pr" or "release"`);
-      if (type === 'release' && !nonEmpty(via.cherryPickFrom) && i === 0) {
-        errors.push(`${label}.promoteVia.cherryPickFrom is required for the first stage`);
+    if (s.promotion !== undefined) {
+      const method = methodOf(s);
+      if (!METHODS[method]) errors.push(`${label}.promotion.method must be "pullRequest" or "releaseBranch"`);
+      if (method === 'releaseBranch' && !nonEmpty(s.promotion.cherryPickCommitsFrom) && i === 0) {
+        errors.push(`${label}.promotion.cherryPickCommitsFrom is required for the first environment`);
       }
-      if (type === 'release' && via.branchTemplate !== undefined && !/^[^{]+\//.test(String(via.branchTemplate))) {
-        errors.push(`${label}.promoteVia.branchTemplate must start with a fixed prefix folder, e.g. "release/"`);
+      if (method === 'releaseBranch' && s.promotion.releaseBranchName !== undefined && !/^[^{]+\//.test(String(s.promotion.releaseBranchName))) {
+        errors.push(`${label}.promotion.releaseBranchName must start with a fixed folder, e.g. "release/"`);
       }
     }
   });
-  // Release branches are matched to their stage by the fixed prefix (stage tokens filled in), so
-  // prefixes must not overlap.
+  // Release branches are matched to their environment by the fixed prefix (environment tokens filled
+  // in), so prefixes must not overlap.
   const prefixes = [];
-  const lowercase = lowercaseFor(config);
-  p.stages.forEach((s, i) => {
-    if (!s || s.promoteVia?.type !== 'release') return;
-    const tpl = String(s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE);
-    const prefix = computeReleasePrefix(tpl, releaseStageTokens(p.stages, i), lowercase);
+  const lowercase = lowercaseFor(c);
+  envs.forEach((s, i) => {
+    if (!s || methodOf(s) !== 'releaseBranch') return;
+    const tpl = String(s.promotion.releaseBranchName || DEFAULT_RELEASE_TEMPLATE);
+    const prefix = computeReleasePrefix(tpl, releaseStageTokens(envs, i), lowercase);
     const clash = prefixes.find((o) => o.prefix.startsWith(prefix) || prefix.startsWith(o.prefix));
     if (clash) {
       errors.push(
-        `pipeline.stages[${i}].promoteVia.branchTemplate prefix "${prefix}" overlaps stage "${clash.name}" ("${clash.prefix}"); give each release stage its own prefix, e.g. "release/${s.branch}/"`
+        `environments[${i}].promotion.releaseBranchName prefix "${prefix}" overlaps environment "${clash.name}" ("${clash.prefix}"); give each release environment its own prefix, e.g. "release/${s.branch}/"`
       );
     }
     prefixes.push({ name: s.name, prefix });
   });
-  const ft = p.featureTarget;
+  const ft = b.featurePullRequestTarget;
   if (ft !== undefined) {
-    const stage = p.stages.find((s) => s && (s.name === ft || s.branch === ft));
-    if (!stage) errors.push(`pipeline.featureTarget "${ft}" does not match any stage`);
-    else if ((stage.promoteVia?.type || 'pr') === 'release') {
-      errors.push(`pipeline.featureTarget "${ft}" is a release stage; feature branches cannot PR into it`);
+    const env = envs.find((s) => s && (s.name === ft || s.branch === ft));
+    if (!env) {
+      const known = envs.filter(Boolean).map((s) => s.name).join(', ');
+      errors.push(`branches.featurePullRequestTarget "${ft}" does not match any environment (environments: ${known})`);
+    } else if (methodOf(env) === 'releaseBranch') {
+      errors.push(`branches.featurePullRequestTarget "${ft}" is a release environment (promotion.method "releaseBranch"); feature branches cannot open PRs into it`);
     }
   }
   return errors;
 }
 
-/** Normalised pipeline (defaults applied) or null when the config uses the legacy git.* keys. */
+/** Normalised delivery flow (defaults applied) or null when the config uses the legacy git.* keys. */
 function normalizePipeline(config = {}) {
-  if (config.pipeline === undefined) return null;
+  const { config: c } = upgradeConfig(config);
+  if (!hasEnvironments(c)) return null;
   const errors = validatePipeline(config);
-  if (errors.length) throw new Error(`Invalid sdlc.config.json pipeline: ${errors.join('; ')}`);
-  const p = config.pipeline;
-  const stages = p.stages.map((s, i) => {
-    const orgAlias = String(s.orgAlias || '').trim();
-    const type = s.promoteVia?.type || 'pr';
+  if (errors.length) throw new Error(`Invalid sdlc.config.json: ${errors.join('; ')}`);
+  const b = c.branches;
+  const envs = c.environments;
+  const name = b.featureBranchName || {};
+  const stages = envs.map((s, i) => {
+    const orgAlias = String(s.salesforceOrgAlias || '').trim();
+    const type = METHODS[methodOf(s)];
     const stage = {
       name: s.name.trim(),
       branch: s.branch.trim(),
       orgAlias,
-      requireDeploy: s.requireDeploy !== undefined ? Boolean(s.requireDeploy) : Boolean(orgAlias),
-      // Apex test level for this stage org; falls back to salesforce.testLevel.
-      testLevel: orgAlias ? s.testLevel || config.salesforce?.testLevel || '' : '',
+      requireDeploy: s.deployBeforePush !== undefined ? Boolean(s.deployBeforePush) : Boolean(orgAlias),
+      // Apex test level for this environment's org; falls back to salesforce.defaultApexTestLevel.
+      testLevel: orgAlias ? s.apexTestLevel || c.salesforce?.defaultApexTestLevel || '' : '',
       promoteVia: { type },
     };
     if (type === 'release') {
-      const tokens = releaseStageTokens(p.stages, i);
-      const branchTemplate = s.promoteVia.branchTemplate || DEFAULT_RELEASE_TEMPLATE;
+      const tokens = releaseStageTokens(envs, i);
+      const branchTemplate = s.promotion.releaseBranchName || DEFAULT_RELEASE_TEMPLATE;
       stage.promoteVia = {
         type,
         branchTemplate,
-        createFrom: s.promoteVia.createFrom || stage.branch,
-        cherryPickFrom: s.promoteVia.cherryPickFrom || p.stages[i - 1].branch,
+        createFrom: s.promotion.createReleaseBranchFrom || stage.branch,
+        cherryPickFrom: s.promotion.cherryPickCommitsFrom || envs[i - 1].branch,
         source: tokens.source,
-        prefix: computeReleasePrefix(branchTemplate, tokens, lowercaseFor(config)),
+        prefix: computeReleasePrefix(branchTemplate, tokens, lowercaseFor(c)),
       };
     }
     return stage;
   });
-  const ft = p.featureTarget;
+  const ft = b.featurePullRequestTarget;
   const featureTarget = ft ? stages.find((s) => s.name === ft || s.branch === ft) : stages[0];
   return {
-    baseBranch: p.baseBranch.trim(),
-    featureBranchTemplate: p.featureBranchTemplate || '',
-    lowercaseBranchNames: p.lowercaseBranchNames,
-    slugMaxLength: p.slugMaxLength,
-    branchTypeMap: p.branchTypeMap,
+    baseBranch: b.createFeatureBranchesFrom.trim(),
+    featureBranchTemplate: name.pattern || '',
+    lowercaseBranchNames: b.lowercaseBranchNames,
+    slugMaxLength: name.maxSlugLength,
+    branchTypeMap: name.branchTypeByIssueType,
     featureTarget,
     stages,
   };
 }
 
 /**
- * Git config view consumed by resolveBranchNames(). With a pipeline, base/feature/target come from
- * it and legacy promotion keys are ignored; without one, git.* is returned untouched.
+ * Git config view consumed by resolveBranchNames(). With environments, base/feature/target come from
+ * them and legacy promotion keys are ignored; without them, git.* is returned untouched.
  */
 function toBranchConfig(config = {}) {
   const git = config.git || {};
@@ -223,7 +245,7 @@ function findStage(pipeline, nameOrBranch) {
   return pipeline.stages.find((s) => s.name === key || s.branch === key) || null;
 }
 
-/** Fixed start of the stage's release branches, e.g. "release/qa-main-" (set by normalizePipeline). */
+/** Fixed start of the environment's release branches, e.g. "release/qa-main-" (set by normalizePipeline). */
 function releasePrefix(stage) {
   return stage?.promoteVia?.prefix || '';
 }
@@ -239,7 +261,7 @@ function releaseStageForBranch(pipeline, branch) {
 }
 
 function renderReleaseBranch(stage, { now, lowercase = false } = {}) {
-  if (stage?.promoteVia?.type !== 'release') throw new Error(`Stage "${stage?.name}" is not a release stage.`);
+  if (stage?.promoteVia?.type !== 'release') throw new Error(`Environment "${stage?.name}" is not a release environment.`);
   const vars = {
     ...formatDateTokens(now ? new Date(now) : new Date()),
     targetBranch: stage.branch,
@@ -261,16 +283,16 @@ function assertPipelinePr(pipeline, source, target) {
   const stage = findStage(pipeline, target);
   if (!stage || stage.branch !== target) {
     const allowed = pipeline.stages.map((s) => s.branch).join(', ');
-    throw new Error(`PR target "${target}" is not a pipeline stage branch (allowed: ${allowed}).`);
+    throw new Error(`PR target "${target}" is not an environment branch (allowed: ${allowed}).`);
   }
   if (stage.promoteVia.type === 'release') {
     if (!String(source).startsWith(releasePrefix(stage))) {
       throw new Error(
-        `Stage "${stage.name}" only accepts PRs from release branches (${releasePrefix(stage)}...). Use git_preview_release / git_create_release_branch.`
+        `Environment "${stage.name}" only accepts PRs from release branches (${releasePrefix(stage)}...). Use git_preview_release / git_create_release_branch.`
       );
     }
   } else if (releaseStageForBranch(pipeline, source)) {
-    throw new Error(`Release branch "${source}" can only open a PR into its release stage.`);
+    throw new Error(`Release branch "${source}" can only open a PR into its release environment.`);
   }
   return stage;
 }

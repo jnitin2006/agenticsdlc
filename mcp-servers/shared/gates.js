@@ -6,12 +6,12 @@
  * Write tools (create branch / commit / push / open PR) refuse to run unless the matching
  * gates are approved AND the approvals belong to the branch currently checked out.
  *
- * Release branches (pipeline stages with promoteVia.type = "release") use one separate gate,
+ * Release branches (environments with promotion.method = "releaseBranch") use one separate gate,
  * approvedGates.releaseApproved, tied to the exact cherry-pick list in state.release; it is
- * consumed when the release PR opens. When the destination stage has an orgAlias with
- * requireDeploy, assertDeployment() also demands a recorded successful deploy (state.deployment,
+ * consumed when the release PR opens. When the destination environment has a salesforceOrgAlias with
+ * deployBeforePush, assertDeployment() also demands a recorded successful deploy (state.deployment,
  * written by scripts/Invoke-SFVerify.ps1 -Deploy) whose source fingerprint matches the working tree
- * and whose Apex test level is at least the stage testLevel.
+ * and whose Apex test level is at least the environment apexTestLevel.
  *
  * Honest limit: an agent that can edit files could still edit the state file. These checks stop
  * accidental / out-of-order actions and make forgery an explicit, auditable act; the real
@@ -114,8 +114,8 @@ function assertGates(config, projectRoot, stage, { currentBranch = '' } = {}) {
 }
 
 /**
- * Stages with requireDeploy: the exact source content (fingerprint) must have been deployed
- * successfully to the stage org from this branch (recorded by scripts/Invoke-SFVerify.ps1 -Deploy).
+ * Environments with deployBeforePush: the exact source content (fingerprint) must have been deployed
+ * successfully to the environment's org from this branch (recorded by scripts/Invoke-SFVerify.ps1 -Deploy).
  */
 function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
   if (!gatesEnforced(config) || !stage?.requireDeploy) return { enforced: false };
@@ -124,21 +124,21 @@ function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
   const hint = `Deploy first: pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch ${stage.branch} -Deploy`;
   if (!d) {
     throw new Error(
-      `DEPLOY BLOCK: stage "${stage.name}" requires a successful deployment to org "${stage.orgAlias}" before commit/push (none recorded in ${rel}). ${hint}`
+      `DEPLOY BLOCK: environment "${stage.name}" requires a successful deployment to org "${stage.orgAlias}" before commit/push (none recorded in ${rel}). ${hint}`
     );
   }
   const problems = [];
   if (d.status !== 'Succeeded') problems.push(`last deployment status is "${d.status}"`);
   if (d.stage !== stage.name || d.orgAlias !== stage.orgAlias) {
-    problems.push(`last deployment was to stage "${d.stage}" / org "${d.orgAlias}"`);
+    problems.push(`last deployment was to environment "${d.stage}" / org "${d.orgAlias}"`);
   }
   if (d.sourceBranch !== branch) problems.push(`last deployment was from branch "${d.sourceBranch}"`);
   if (d.fingerprint !== fingerprint) problems.push('source files changed since the last deployment');
   if (stage.testLevel && !testLevelSatisfies(d.testLevel, stage.testLevel)) {
-    problems.push(`last deployment ran Apex tests at "${d.testLevel || '(unknown)'}" but stage "${stage.name}" requires "${stage.testLevel}" or stronger`);
+    problems.push(`last deployment ran Apex tests at "${d.testLevel || '(unknown)'}" but environment "${stage.name}" requires "${stage.testLevel}" or stronger`);
   }
   if (problems.length) {
-    throw new Error(`DEPLOY BLOCK (stage "${stage.name}"): ${problems.join('; ')}. ${hint}`);
+    throw new Error(`DEPLOY BLOCK (environment "${stage.name}"): ${problems.join('; ')}. ${hint}`);
   }
   return { enforced: true, deployedAt: d.deployedAt };
 }

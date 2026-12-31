@@ -6,6 +6,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { upgradeConfig } = require('./config-model');
 
 function parseDotEnv(content) {
   const vars = {};
@@ -73,11 +74,12 @@ function loadSdlcConfig(startDir = process.cwd()) {
   const envPath = loadDotEnv(projectRoot);
 
   let config = {};
+  let usedOldNames = false;
   if (configPath) {
-    const raw = fs.readFileSync(configPath, 'utf8');
-    config = JSON.parse(raw);
+    // Old (version 2) key names are translated to the version 3 names, so every tool reads one shape.
+    ({ config, usedOldNames } = upgradeConfig(JSON.parse(fs.readFileSync(configPath, 'utf8'))));
   }
-  return { config, configPath, projectRoot, envPath };
+  return { config, configPath, projectRoot, envPath, usedOldNames };
 }
 
 function envOr(name, fallback = '') {

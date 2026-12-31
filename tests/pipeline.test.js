@@ -39,20 +39,20 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
   assert.deepEqual(validatePipeline(CONFIG), []);
   assert.deepEqual(validatePipeline({}), [], 'absent pipeline = legacy mode');
   const cases = [
-    [withStages([{ name: 'qa', branch: 'qa' }, { name: 'qa', branch: 'qa2' }]), /duplicate stage name/],
+    [withStages([{ name: 'qa', branch: 'qa' }, { name: 'qa', branch: 'qa2' }]), /duplicate environment name/],
     [withStages([{ name: 'p', branch: 'p', orgAlias: 'PROD' }], { featureTarget: 'p' }), /protectedOrgAliases/],
-    [withStages([{ name: 'qa', branch: 'qa', requireDeploy: true }]), /no orgAlias/],
-    [withStages(CONFIG.pipeline.stages, { featureTarget: 'main' }), /release stage/],
+    [withStages([{ name: 'qa', branch: 'qa', requireDeploy: true }]), /no salesforceOrgAlias/],
+    [withStages(CONFIG.pipeline.stages, { featureTarget: 'main' }), /release environment/],
     [withStages(CONFIG.pipeline.stages, { featureTarget: 'uat' }), /does not match/],
-    [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /testLevel must be one of/],
+    [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /apexTestLevel must be one of/],
     [withStages([{ name: 'qa', branch: 'qa', testLevel: 'RunLocalTests' }]), /tests need an org/],
-    [withStages([{ name: 'qa', branch: 'qa' }, { name: 'm', branch: 'm', promoteVia: { type: 'release', branchTemplate: '{date}' } }]), /fixed prefix/],
-    [withStages([...CONFIG.pipeline.stages, { name: 'prd', branch: 'prd', promoteVia: { type: 'release', branchTemplate: 'release/{date}' } }]), /overlaps stage "main"/],
+    [withStages([{ name: 'qa', branch: 'qa' }, { name: 'm', branch: 'm', promoteVia: { type: 'release', branchTemplate: '{date}' } }]), /fixed folder/],
+    [withStages([...CONFIG.pipeline.stages, { name: 'prd', branch: 'prd', promoteVia: { type: 'release', branchTemplate: 'release/{date}' } }]), /overlaps environment "main"/],
     [withStages([
       { name: 'qa', branch: 'qa' },
       { name: 'uat', branch: 'uat', promoteVia: { type: 'release', branchTemplate: 'release/x-{date}' } },
       { name: 'main', branch: 'main', promoteVia: { type: 'release', branchTemplate: 'release/x-{date}' } },
-    ]), /overlaps stage "uat"/],
+    ]), /overlaps environment "uat"/],
   ];
   for (const [cfg, re] of cases) assert.match(validatePipeline(cfg).join('; '), re);
   const distinct = withStages([
@@ -62,7 +62,7 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
   ]);
   assert.deepEqual(validatePipeline(distinct), []);
   assert.equal(normalizePipeline(distinct).stages[2].promoteVia.cherryPickFrom, 'uat');
-  assert.throws(() => normalizePipeline(withStages([])), /non-empty/);
+  assert.throws(() => normalizePipeline(withStages([])), /at least one environment/);
 });
 
 test('pipeline drives base/feature/target branches and requireDeploy defaults', () => {
@@ -91,8 +91,8 @@ test('release branches: naming, detection and PR routing rules', () => {
   assert.equal(assertPipelinePr(p, 'feature/ABC-1', 'qa').name, 'qa');
   assert.equal(assertPipelinePr(p, name, 'main').name, 'main');
   assert.throws(() => assertPipelinePr(p, 'feature/ABC-1', 'main'), /only accepts PRs from release branches/);
-  assert.throws(() => assertPipelinePr(p, name, 'qa'), /only open a PR into its release stage/);
-  assert.throws(() => assertPipelinePr(p, 'feature/ABC-1', 'develop'), /not a pipeline stage branch/);
+  assert.throws(() => assertPipelinePr(p, name, 'qa'), /only open a PR into its release environment/);
+  assert.throws(() => assertPipelinePr(p, 'feature/ABC-1', 'develop'), /not an environment branch/);
 });
 
 test('release template {source}/{target} tokens give each stage its own prefix', () => {
