@@ -10,4 +10,4 @@ Promote to environment `${input:stage:Enter the release environment name or bran
 5. Call `git_create_release_branch` with the approved `commits`. If it reports a cherry-pick conflict, STOP and report it; nothing is left half-applied.
 6. If the environment has a `salesforceOrgAlias` and `deployBeforePush` is not `false`, run `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment branch> -Deploy`. STOP if it fails.
 7. `git_push_branch`, check `git_list_pull_requests`, then `git_create_pull_request` to the environment branch. Title: for example "Release to main: 3 stories (CRM-123, CRM-130, CRM-131)". Description: fill `templates/pull-request.md` with the plain-English part and one plain sentence per included story.
-8. Report the PR URL. Never merge or enable auto-merge.
+8. Report the PR URL. If the PR was not created (`created: false`), show `openPrUrl` and the full title and description ready to paste. Never merge or enable auto-merge.

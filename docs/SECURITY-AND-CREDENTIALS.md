@@ -5,7 +5,7 @@
 - **Never** enter a company SSO password into VS Code MCP inputs or `.env`.
 - **Recommended SSO Authentication Patterns:**
   - **Git CLI (`fetch`, `pull`, `push`):** Use **Git Credential Manager (GCM)** — run `git fetch` once in the terminal to complete browser SSO login; credentials stay cached in OS Credential Manager.
-  - **Git PR/MR API:** Use a **per-user SSO-authorized Personal Access Token (PAT)** (for GitHub Enterprise SAML SSO, click **Configure SSO → Authorize** on the token!). Leave `GIT_TOKEN` empty if IT forbids PATs — local Git still works and `git-mcp` returns a manual PR payload.
+  - **Git PR/MR API:** Use a **per-user SSO-authorized Personal Access Token (PAT)** (for GitHub Enterprise SAML SSO, click **Configure SSO → Authorize** on the token!). Leave `GIT_TOKEN` empty if IT forbids PATs — local Git still works and `git-mcp` returns a link that opens the PR page with the title and description filled in, plus the full text to paste.
   - **Jira Cloud / Server / DC:** Sign in via SSO in the browser, then generate a **per-user API Token (Cloud)** or **Personal Access Token (Server/DC)** — or pass an **OAuth Bearer token** with `jira.authType: "bearer"`.
   - **HTML SSO Redirect Detection:** Both MCP servers detect `text/html` SSO login redirects and `X-GitHub-SSO` headers and surface clear remediation instructions instead of cryptic parse errors.
 - `.vscode/mcp.json` uses VS Code's `promptString` (`password: true`), which stores tokens securely in the user's **OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service).

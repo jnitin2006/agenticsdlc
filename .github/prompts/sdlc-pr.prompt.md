@@ -9,4 +9,5 @@ Execute Step 17 of the SDLC flow for JIRA ID `${input:jiraId:Enter JIRA ID}`:
 4. After confirmation, commit using `git.commitMessageTemplate`, with the summary in plain words (for example "CRM-123: Show a rating on each account").
 5. Push the feature branch via `git_push_branch`.
 6. Check for existing PRs (`git_list_pull_requests`), then open the PR to `branches.featurePullRequestTarget` via `git_create_pull_request`. Title: `<Jira ID>: <what changes, in plain words>`. Description: fill `templates/pull-request.md`, starting with the plain-English part (what changes, why, who is affected, how to check it, risks) and removing the guidance comment and the release-only section. Never merge.
-7. Post the PR URL to JIRA via `jira_add_comment` (category `prCreated`). Leave Jira status transitions to the Developer.
+7. If `git_create_pull_request` returns `created: false` (for example no `GIT_TOKEN`), show me `openPrUrl` (it opens the PR page with the text filled in) and the full title and description in copy-ready blocks. Post the PR link to JIRA only after I confirm the PR exists.
+8. Post the PR URL to JIRA via `jira_add_comment` (category `prCreated`). Leave Jira status transitions to the Developer.

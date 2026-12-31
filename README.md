@@ -234,7 +234,7 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 | `git_log` | Recent commit history |
 | `git_stage_and_commit` | **Needs Gates 1–3** (and a matching `featureBranch`, plus a recorded deploy when the target stage requires one; refused on release branches). Stages **explicit, literal** file paths only (rejects globs, absolute/`..` paths, `.git/`, secret patterns & protected branches) and commits |
 | `git_push_branch` | **Needs Gates 1–4** (or the release gate on a release branch) and the recorded deploy when required. Pushes only the named feature branch via an explicit refspec (no force-push, blocks protected branches) |
-| `git_create_pull_request` | **Needs Gates 1–4** (or the release gate). Only environment branches are valid targets (feature → `featurePullRequestTarget`, release branch → its environment); opens PR/MR (or returns manual payload if `GIT_TOKEN` is unset / generic host). Never merges |
+| `git_create_pull_request` | **Needs Gates 1–4** (or the release gate). Only environment branches are valid targets (feature → `featurePullRequestTarget`, release branch → its environment); opens PR/MR. If `GIT_TOKEN` is unset or the host has no PR API, returns `openPrUrl` (a link that opens the PR page with the title and description filled in on GitHub/GitLab) plus the full text to paste. Never merges |
 | `git_preview_release` | Read-only: proposed release branch name and candidate commits (in `cherryPickCommitsFrom`, not yet in `createReleaseBranchFrom`), optionally filtered by Jira IDs |
 | `git_create_release_branch` | **Needs the release gate** with the exact approved commit list. Cuts the release branch from `createReleaseBranchFrom` and cherry-picks (`-x`) in order; a conflict rolls everything back |
 | `git_list_pull_requests` | Lists PRs/MRs to check for duplicates or status |
@@ -302,7 +302,7 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 | `/sdlc-greenfield-bootstrap` | Design clean greenfield framework & Permission Set baseline |
 
 ### Standardized Output Templates (`templates/` — 5)
-[`doubt-report.md`](./templates/doubt-report.md) · [`implementation-plan.md`](./templates/implementation-plan.md) · [`jira-change-log.md`](./templates/jira-change-log.md) · [`verification-summary.md`](./templates/verification-summary.md) · [`pull-request.md`](./templates/pull-request.md)
+[`doubt-report.md`](./templates/doubt-report.md) · [`implementation-plan.md`](./templates/implementation-plan.md) · [`jira-change-log.md`](./templates/jira-change-log.md) · [`verification-summary.md`](./templates/verification-summary.md) · [`pull-request.md`](./templates/pull-request.md) (copied to [`.github/pull_request_template.md`](./.github/pull_request_template.md) so GitHub fills it in when a PR is opened on the website; a test keeps the two identical)
 
 ---
 
