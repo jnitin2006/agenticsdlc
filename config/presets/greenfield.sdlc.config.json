@@ -46,6 +46,7 @@
       "production"
     ],
     "defaultApexTestLevel": "RunLocalTests",
+    "deployScope": "changedOnly",
     "minimumCodeCoverage": 90,
     "codeAnalyzer": {
       "enabled": true,

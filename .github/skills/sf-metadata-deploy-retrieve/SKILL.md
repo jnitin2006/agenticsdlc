@@ -53,6 +53,7 @@ When a story adds several dependent items, deploy them in dependency order (or t
 - Validate first (`--dry-run`); a successful validation returns a job ID.
 - If the org allows it, `sf project deploy quick --job-id <id>` deploys the validated package without re-running tests (valid for about 10 days and only while nothing changes in between).
 - In this kit, the agent always deploys through `scripts/Invoke-SFVerify.ps1`, which records the deployed source for the commit check. Never deploy to production or to an org in `salesforce.protectedOrgUrls` / `salesforce.protectedOrgAliases`.
+- Shared sandboxes: with `salesforce.deployScope: "changedOnly"` (default) the script deploys only the components the branch changes, merged with the latest environment branch, from a temporary project (`--manifest`). It refuses merge conflicts, deletes, and overwriting another developer's unmerged work in the org (no override). Never work around these with a manual `sf project deploy start --source-dir ...`.
 
 ## 7. Related Skills
 - `sf-cli-org-operations`, `sf-devops-cicd-and-conflicts`, `sf-docs-apex-and-platform-apis` (Metadata API and CLI reference).

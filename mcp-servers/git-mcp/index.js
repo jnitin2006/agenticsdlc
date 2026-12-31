@@ -14,6 +14,7 @@ const { McpServer, redactSecrets } = require('../shared/mcp-server');
 const { loadSdlcConfig, envOr, resolveInsideRoot } = require('../shared/config-loader');
 const { assertGates, assertDeployment, gatesEnforced, recordFeatureBranch, recordRelease, completeRelease } = require('../shared/gates');
 const { computeSourceFingerprint } = require('../shared/source-fingerprint');
+const { planMerge, conflictMessage } = require('../shared/deploy-plan');
 const {
   stripCredentialsFromUrl,
   parseRemoteUrl,
@@ -103,11 +104,28 @@ function stageForSource(s, branch) {
 }
 
 /**
+ * Merges `branch` (default: the working tree) with the latest `targetBranch` in memory and throws
+ * MERGE CONFLICT when they conflict. Returns the merge plan (its fingerprint is compared with the deploy record).
+ */
+function assertNoMergeConflict(targetBranch, branch, { fetch = true } = {}) {
+  const plan = planMerge(projectRoot, {
+    config,
+    targetBranch,
+    remote: getGitSettings().remoteName,
+    ours: branch ? `refs/heads/${branch}` : undefined,
+    fetch,
+  });
+  if (plan.conflicts.length) throw new Error(conflictMessage(targetBranch, plan.conflicts));
+  return plan;
+}
+
+/**
  * For push/PR (`requireClean`), what was deployed must equal what is pushed: the branch must be checked
  * out and the source paths must have no uncommitted/untracked changes, so the working-tree fingerprint
- * is the committed content.
+ * is the committed content. `plan` is the merge plan already computed by assertNoMergeConflict; without it
+ * (commit) the working tree is merged with the last downloaded environment branch.
  */
-async function assertStageDeployment(stage, branch, { requireClean = false } = {}) {
+async function assertStageDeployment(stage, branch, { requireClean = false, plan } = {}) {
   if (!stage?.requireDeploy || !gatesEnforced(config)) return { enforced: false };
   const sourcePaths = config?.salesforce?.sourcePaths?.length ? config.salesforce.sourcePaths : ['force-app'];
   if (requireClean) {
@@ -121,7 +139,8 @@ async function assertStageDeployment(stage, branch, { requireClean = false } = {
     }
   }
   const { fingerprint } = computeSourceFingerprint(projectRoot, sourcePaths);
-  return assertDeployment(config, projectRoot, { stage, branch, fingerprint });
+  const merged = plan || assertNoMergeConflict(stage.branch, '', { fetch: false });
+  return assertDeployment(config, projectRoot, { stage, branch, fingerprint, mergedFingerprint: merged.fingerprint });
 }
 
 /** A release-prefixed branch may only push/PR as the release recorded by git_create_release_branch. */
@@ -630,7 +649,7 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_push_branch',
-    description: 'Push a feature branch to the configured remote. Protected branches and force-push are blocked by policy.',
+    description: 'Push a feature branch to the configured remote. Protected branches and force-push are blocked by policy. With environments configured, the push is refused (MERGE CONFLICT, with the file list) when the branch conflicts with the latest branch of the environment it is headed for.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -646,7 +665,10 @@ server.registerTool(
     }
     const gate = assertGates(config, projectRoot, 'pr', { currentBranch: target });
     assertReleaseSource(s, target, gate);
-    await assertStageDeployment(stageForSource(s, target), target, { requireClean: true });
+    const pushStage = stageForSource(s, target);
+    // Every environment: a branch that conflicts with the environment it is headed for is not pushed.
+    const plan = pushStage ? assertNoMergeConflict(pushStage.branch, target) : undefined;
+    await assertStageDeployment(pushStage, target, { requireClean: true, plan });
     // Explicit refspec so only the named local branch is pushed (never "matching" / all refs).
     const res = await runGit(['push', '-u', s.remoteName, `refs/heads/${target}:refs/heads/${target}`]);
     return {
@@ -661,7 +683,7 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_create_pull_request',
-    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. Without GIT_TOKEN (or on a generic host) it returns created:false with openPrUrl (prefilled where supported) and the full title/body: show all of them to the developer. With environments configured, feature branches target branches.featurePullRequestTarget and release branches target their release environment; any override must be an environment branch. Old configs without environments resolve the target from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
+    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. Refused (MERGE CONFLICT, with the file list) when the source branch conflicts with the latest target branch. Without GIT_TOKEN (or on a generic host) it returns created:false with openPrUrl (prefilled where supported) and the full title/body: show all of them to the developer. With environments configured, feature branches target branches.featurePullRequestTarget and release branches target their release environment; any override must be an environment branch. Old configs without environments resolve the target from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
     inputSchema: {
       type: 'object',
       required: ['title', 'body'],
@@ -713,7 +735,8 @@ server.registerTool(
     }
     const gate = assertGates(config, projectRoot, 'pr', { currentBranch: source });
     assertReleaseSource(s, source, gate);
-    await assertStageDeployment(targetStage, source, { requireClean: true });
+    const prPlan = targetStage ? assertNoMergeConflict(target, source) : undefined;
+    await assertStageDeployment(targetStage, source, { requireClean: true, plan: prPlan });
 
     // Legacy mode only: ensure a dynamic promotion target branch exists on remote before opening PR
     let createdTargetBranch = false;
@@ -738,6 +761,7 @@ server.registerTool(
         );
       }
     }
+    if (!targetStage) assertNoMergeConflict(target, source);
 
     const remote = await getRemoteInfo(s.remoteName);
     const provider = detectProvider(remote.parsed, s.provider);

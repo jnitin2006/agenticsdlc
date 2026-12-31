@@ -117,11 +117,14 @@ function orgsFromList(result = {}) {
     }));
 }
 
-function runSf(args) {
-  // `sf` is a .cmd shim on Windows, so a shell is needed; every argument is either a fixed value or
-  // checked against SAFE_NAME before it gets here.
-  const cmd = ['sf', ...args.map((a) => (/^[\w.@+\-=/:]+$/.test(a) ? a : `"${String(a).replace(/"/g, '')}"`))].join(' ');
-  const r = spawnSync(cmd, { shell: true, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+function runSf(args, { cwd } = {}) {
+  // `sf` is a .cmd shim on Windows, so a shell is needed. Arguments are fixed values, checked names, or
+  // file paths / component names from the repo; anything a shell could interpret is refused.
+  for (const a of args) {
+    if (/["%!^\r\n`$]/.test(String(a))) throw new Error(`refusing to pass "${a}" to the Salesforce CLI (unsupported characters).`);
+  }
+  const cmd = ['sf', ...args.map((a) => (/^[\w.@+\-=/:]+$/.test(a) ? a : `"${a}"`))].join(' ');
+  const r = spawnSync(cmd, { shell: true, cwd, encoding: 'utf8', timeout: 600000, maxBuffer: 64 * 1024 * 1024, windowsHide: true });
   const out = r.stdout || '';
   const start = out.indexOf('{');
   try {
@@ -183,4 +186,4 @@ if (require.main === module) {
   process.exitCode = result.ok ? 0 : 2;
 }
 
-module.exports = { normalizeOrgUrl, isScratchOrg, pickOrg, evaluateOrg, orgsFromList, check };
+module.exports = { normalizeOrgUrl, isScratchOrg, pickOrg, evaluateOrg, orgsFromList, check, runSf };

@@ -6,6 +6,7 @@
 
 const { upgradeConfig } = require('./config-model');
 const { TEST_LEVELS } = require('./gates');
+const { DEPLOY_SCOPES } = require('./deploy-plan');
 const { validatePipeline } = require('../git-mcp/pipeline');
 
 const REQUIRED_SECTIONS = ['version', 'project', 'salesforce', 'git', 'jira', 'workflow'];
@@ -31,6 +32,11 @@ function validateConfig(raw) {
   }
   if (sf.defaultApexTestLevel !== undefined && !TEST_LEVELS.includes(sf.defaultApexTestLevel)) {
     errors.push(`salesforce.defaultApexTestLevel must be one of ${TEST_LEVELS.join(', ')}`);
+  }
+  if (sf.deployScope !== undefined && !DEPLOY_SCOPES.includes(sf.deployScope)) {
+    errors.push(`salesforce.deployScope must be one of ${DEPLOY_SCOPES.join(', ')} (found ${JSON.stringify(sf.deployScope)})`);
+  } else if (sf.deployScope === 'all') {
+    warnings.push('salesforce.deployScope is "all": every deploy sends all source folders and can overwrite other developers\' work in shared sandboxes. Use "changedOnly" when several developers share an org.');
   }
   const sev = sf.codeAnalyzer?.failOnSeverity;
   if (sev !== undefined && !(Number.isInteger(sev) && sev >= 1 && sev <= 5)) {
