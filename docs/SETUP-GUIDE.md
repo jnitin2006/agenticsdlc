@@ -603,7 +603,7 @@ pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name uat -Branch uat -OrgAlias
 
 1. Open Copilot Chat, choose **Agent** mode and the **`sf-sdlc-orchestrator`** agent.
 2. Type `/sdlc-start` and give the Jira ID (for example `CRM-5756756`).
-3. Answer the agent at each gate. Reply clearly, for example *"No open questions, pull main"*, *"Pull OK"*, *"Plan approved"*, *"Changes OK, create PR"*.
+3. Answer the agent at each gate. Reply clearly, for example *"No open questions, pull main"*, *"Pull OK"*, *"Plan approved"*, *"Changes OK, commit and create PR"*.
 4. The agent always asks before it commits. It never merges.
 
 Step-by-step details and the slash commands are in [WORKFLOW-GUIDE.md](./WORKFLOW-GUIDE.md).

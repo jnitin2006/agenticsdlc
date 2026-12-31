@@ -16,8 +16,8 @@ Select **`@sf-sdlc-orchestrator`** in VS Code Copilot Chat (or use the `/sdlc-*`
 | 12 | Agent | *(automatic or `/sdlc-develop`)* | Implements approved scope using matching domain & security skills, adds unit tests |
 | 13 | Agent | *(automatic)* | Posts structured implementation change log to Jira (`jira_add_comment`, category `changeLog`) |
 | 14–15 | Agent | *(automatic or `/sdlc-verify`)* | Diffs vs base branch, maps AC traceability, runs dry-run/tests/Code Analyzer if connected, runs security gate, outputs `verification-summary.md` |
-| 16 | **Developer Gate** | **Changes OK?** | If **No**: share feedback (*"Add negative test for missing field X"*). Agent loops back to **Develop → Log to Jira → Verify → Summary**. If **Yes**: confirm *"Changes OK, create PR."* |
-| 17 | Agent | *(automatic or `/sdlc-pr`)* | If the `featurePullRequestTarget` environment has an org, deploys there first (`Invoke-SFVerify.ps1 -Deploy`); then, after you confirm the commit, stages explicit files (blocks secrets!), commits, pushes the feature branch, opens the PR to `branches.featurePullRequestTarget`, posts PR URL to Jira. Never merges |
+| 16 | **Developer Gate** | **Changes OK?** | If **No**: share feedback (*"Add negative test for missing field X"*). Agent loops back to **Develop → Log to Jira → Verify → Summary**. If **Yes**: reply *"Changes OK, commit and create PR."* — the agent's question lists the exact files, org and PR target, so one Yes covers both |
+| 17 | Agent | *(automatic or `/sdlc-pr`)* | If the `featurePullRequestTarget` environment has an org, deploys there first (`Invoke-SFVerify.ps1 -Deploy`); then (with the commit you confirmed at step 16, or a separate confirmation) stages explicit files (blocks secrets!), commits, pushes the feature branch, opens the PR to `branches.featurePullRequestTarget`, posts PR URL to Jira. Never merges |
 
 ## Release Promotion (`/sdlc-release`)
 For environments promoted by release branch (`promotion.method: releaseBranch`, default: `qa` → `main`):

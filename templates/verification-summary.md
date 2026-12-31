@@ -31,6 +31,6 @@
 - ...
 
 ## 5. Next Decision Needed (GATE 4)
-- **Changes OK?**
-  - **Yes** → I will deploy to the target environment's sandbox first if it has `deployBeforePush`, ask you to confirm the commit, then commit explicit files, push `{{FEATURE_BRANCH}}`, open PR to `{{TARGET_PR_BRANCH}}`, and post the PR link to JIRA.
+- **Changes OK, and may I commit and open the PR?**
+  - **Yes** → I will deploy to the target environment's sandbox first if it has `deployBeforePush`, then commit exactly the files listed above, push `{{FEATURE_BRANCH}}`, open PR to `{{TARGET_PR_BRANCH}}`, and post the PR link to JIRA. I will not merge it.
   - **No** → Share your feedback and I will rework, re-log to JIRA, and re-verify.
