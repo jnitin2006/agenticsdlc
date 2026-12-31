@@ -191,7 +191,7 @@ The ordered list of places code moves through. **Required**, at least one. All *
 
 | Setting | Allowed values | Default | Enforced? | What it does |
 |---------|----------------|---------|-----------|--------------|
-| `provider` | `auto` \| `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` \| `azure-devops` \| `generic` | `auto` | Enforced | Your Git host. `auto` works it out from the remote URL. `generic` means "no PR API": the tool gives you the PR text to paste yourself. |
+| `provider` | `auto` \| `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` \| `azure-devops` \| `generic` | `auto` | Enforced | Your Git host. `auto` works it out from the remote URL. `generic` means "no PR API": the tool gives you the PR title and description to paste yourself. Without `GIT_TOKEN` on GitHub or GitLab you also get a link that opens the PR page with the text filled in. |
 | `commitMessageTemplate` | text, tokens `{jiraId}` `{summary}` | `{jiraId}: {summary}` | Guidance | Commit message format. The agent writes `{summary}` in plain words, for example `CRM-123: Show a rating on each account`. |
 | `prTitleTemplate` | text, tokens `{jiraId}` `{summary}` | `{jiraId}: {summary}` | Guidance | Pull Request title format. The agent writes `{summary}` in plain words and starts the PR description with a plain-English part (see `templates/pull-request.md`). |
 

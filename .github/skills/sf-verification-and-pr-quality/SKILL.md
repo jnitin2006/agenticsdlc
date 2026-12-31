@@ -47,6 +47,7 @@ STOP and ask one clear question (constitution principles 3 and 8), for example: 
 5. Create the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`). Never merge.
    - **Title:** `<Jira ID>: <what changes, in plain words>`, for example "CRM-123: Show a rating on each account". No class names, codes or jargon.
    - **Description:** fill `templates/pull-request.md`. Start with the plain-English part (what changes, why, who is affected, how to check it, risks) so a non-technical reader understands it, then the technical details. Remove the guidance comment and sections that do not apply.
+   - **If the PR is not created** (`created: false`, for example no `GIT_TOKEN`): show the developer `openPrUrl` (opens the PR page with the title and description filled in where the host supports it) plus the full title and description in copy-ready blocks. Never hand over just a bare link.
 6. Post PR link back to JIRA (`jira_add_comment`, category `prCreated`). Leave Jira status transitions to the Developer.
 
 Release promotion to later stages (e.g. `qa` → `main`) uses the `/sdlc-release` flow, not this step.

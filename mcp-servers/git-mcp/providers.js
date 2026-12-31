@@ -121,6 +121,51 @@ function getApiBase(provider, parsed, overrideApiUrl) {
   }
 }
 
+// Longest prefilled link we hand out; longer links can be cut off by browsers or Git hosts.
+const MAX_PREFILL_URL_LENGTH = 7000;
+
+function encodeBranch(branch) {
+  return String(branch).split('/').map(encodeURIComponent).join('/');
+}
+
+/**
+ * Link that opens the "new PR" page in the browser, with the title and description
+ * filled in where the host supports it. Returns { url, prefilled } or null.
+ */
+function buildManualPrUrl(provider, parsed, { title = '', body = '', sourceBranch, targetBranch }) {
+  if (!parsed || !parsed.repoPath || !sourceBranch || !targetBranch) return null;
+  const repoUrl = `${parsed.origin}/${parsed.repoPath}`;
+  const withText = (base, makeQuery) => {
+    const full = `${base}${makeQuery(title, body)}`;
+    if (full.length <= MAX_PREFILL_URL_LENGTH) return { url: full, prefilled: 'title and description' };
+    return { url: `${base}${makeQuery(title, '')}`, prefilled: 'title only (description too long for a link)' };
+  };
+  switch (provider) {
+    case 'github':
+      return withText(
+        `${repoUrl}/compare/${encodeBranch(targetBranch)}...${encodeBranch(sourceBranch)}?expand=1`,
+        (ti, bo) => `&title=${encodeURIComponent(ti)}${bo ? `&body=${encodeURIComponent(bo)}` : ''}`
+      );
+    case 'gitlab':
+      return withText(
+        `${repoUrl}/-/merge_requests/new?merge_request[source_branch]=${encodeURIComponent(sourceBranch)}&merge_request[target_branch]=${encodeURIComponent(targetBranch)}`,
+        (ti, bo) => `&merge_request[title]=${encodeURIComponent(ti)}${bo ? `&merge_request[description]=${encodeURIComponent(bo)}` : ''}`
+      );
+    case 'bitbucket':
+      return {
+        url: `${repoUrl}/pull-requests/new?source=${encodeURIComponent(sourceBranch)}&dest=${encodeURIComponent(targetBranch)}`,
+        prefilled: 'branches only',
+      };
+    case 'azure-devops':
+      return {
+        url: `${repoUrl}/pullrequestcreate?sourceRef=${encodeURIComponent(sourceBranch)}&targetRef=${encodeURIComponent(targetBranch)}`,
+        prefilled: 'branches only',
+      };
+    default:
+      return null;
+  }
+}
+
 async function createPullRequest({
   provider,
   parsed,
@@ -136,13 +181,19 @@ async function createPullRequest({
   draft = false,
 }) {
   if (provider === 'generic' || !token) {
+    const link = buildManualPrUrl(provider, parsed, { title, body, sourceBranch, targetBranch });
+    const reason = !token
+      ? 'GIT_TOKEN is not set, so the PR was not created.'
+      : `Provider "${provider}" has no PR API here, so the PR was not created.`;
     return {
       created: false,
       mode: 'manual',
       provider,
-      message: !token
-        ? 'GIT_TOKEN is not set. Returning PR details so you can open the PR manually or provide your personal GIT_TOKEN.'
-        : `Provider "${provider}" uses generic Git CLI mode. Open the PR in your Git host UI using the details below.`,
+      message: link
+        ? `${reason} Open openPrUrl to create it (${link.prefilled} filled in), then check the title and description match pullRequest.title and pullRequest.body. Show the developer the link, the title and the full description so they can paste them if needed.`
+        : `${reason} Show the developer the title and full description in pullRequest so they can open the PR in the Git host and paste them.`,
+      openPrUrl: link ? link.url : null,
+      prefilled: link ? link.prefilled : 'nothing',
       pullRequest: {
         title,
         sourceBranch,
@@ -413,6 +464,7 @@ module.exports = {
   detectProvider,
   getRepoParts,
   getApiBase,
+  buildManualPrUrl,
   createPullRequest,
   listPullRequests,
 };

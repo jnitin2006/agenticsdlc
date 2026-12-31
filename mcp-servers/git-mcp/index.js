@@ -661,7 +661,7 @@ server.registerTool(
 server.registerTool(
   {
     name: 'git_create_pull_request',
-    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. With environments configured, feature branches target branches.featurePullRequestTarget and release branches target their release environment; any override must be an environment branch. Old configs without environments resolve the target from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
+    description: 'Create a Pull Request / Merge Request on GitHub, GitLab, Bitbucket, or Azure DevOps. Never merges. Without GIT_TOKEN (or on a generic host) it returns created:false with openPrUrl (prefilled where supported) and the full title/body: show all of them to the developer. With environments configured, feature branches target branches.featurePullRequestTarget and release branches target their release environment; any override must be an environment branch. Old configs without environments resolve the target from promotionBranchRules / promotionBranchTemplate / targetPrBranch.',
     inputSchema: {
       type: 'object',
       required: ['title', 'body'],
