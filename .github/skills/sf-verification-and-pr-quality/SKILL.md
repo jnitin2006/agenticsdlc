@@ -48,3 +48,6 @@ STOP and ask: **"Changes OK? (Yes → create PR / No → give feedback to rework
 6. Post PR link back to JIRA (`jira_add_comment`, category `prCreated`). Leave Jira status transitions to the Developer.
 
 Release promotion to later stages (e.g. `qa` → `main`) uses the `/sdlc-release` flow, not this step.
+
+## 5. Related Skills
+- `sf-security-audit-compliance`, `sf-secrets-and-env-hygiene`, `sf-apex-testing`, `sf-sdlc-workflow`, `sf-metadata-deploy-retrieve`.

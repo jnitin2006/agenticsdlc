@@ -36,3 +36,7 @@ description: Use when designing or implementing Salesforce inbound/outbound inte
 - [ ] Idempotency tested (duplicate replay produces no duplicates)
 - [ ] Error log created without leaking secrets
 - [ ] Named Credential referenced via `callout:<NamedCredentialName>/...`
+
+## 6. Related Skills
+- `sf-connected-apps-and-external-auth`, `sf-eventing-and-cdc`, `sf-apex-development`, `sf-apex-testing`, `sf-docs-apex-and-platform-apis`.
+- `sf-mcp-and-app-extensibility`.

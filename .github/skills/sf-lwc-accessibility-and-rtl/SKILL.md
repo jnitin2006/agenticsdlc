@@ -33,3 +33,6 @@ For global/multi-language orgs (Arabic, Hebrew, etc.):
 - Use SLDS directional utilities (`slds-p-around_*`, `slds-m-left_*` awareness — check SLDS mirroring behavior).
 - Mirror directional icons (`chevronright`, `back`, `forward`) appropriately when `dir="rtl"`.
 - Store all user-facing strings in **Custom Labels** so translations never break layouts or overflow fixed widths!
+
+## 4. Related Skills
+- `sf-lwc-development`, `sf-slds2-and-design-systems`, `sf-docs-slds-design-system`, `sf-docs-lwc-components`.

@@ -23,3 +23,6 @@ description: Use when working with Salesforce CMS / Digital Experiences, authori
 ## 4. Access & Search
 - Verify **channel membership & site access**: ensure internal-only CMS workspaces are never exposed to unauthenticated Guest Users!
 - Set proper `alt` text on all CMS media items for accessibility and SEO.
+
+## 5. Related Skills
+- `sf-experience-cloud-config`, `sf-slds2-and-design-systems`, `sf-lwc-development`, `sf-secure-coding-lwc-ui`.

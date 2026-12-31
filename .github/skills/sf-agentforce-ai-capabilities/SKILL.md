@@ -28,3 +28,7 @@ Use this skill when a story involves Agentforce agents, Prompt Builder templates
 - [ ] Clear descriptions on all action inputs/outputs
 - [ ] Prompt injection & out-of-scope test cases considered
 - [ ] Unit tests cover empty/ambiguous/error responses
+
+## 5. Related Skills
+- `sf-agentforce-lifecycle-and-testing`, `sf-apex-development`, `sf-secure-coding-apex`, `sf-data360-and-models-api`, `sf-flow-automation`.
+- `sf-mcp-and-app-extensibility`.

@@ -30,7 +30,8 @@ Apply when `project.mode` is `"brownfield"` in `sdlc.config.json`. Existing orgs
 ## 3. Data & Migration Safety
 - Consider existing records that do NOT satisfy new Validation Rules or required fields.
 - Guard new logic against historical nulls, inactive users, and legacy picklist values.
-- Assess governor limits cumulatively across ALL existing automation on the object (test with 200-record bulk DML!).
+- Assess governor limits cumulatively across ALL existing automation on the object (bulk test with 251+ records — more than one trigger batch; see `sf-apex-testing`).
+- Existing UI components may be built on **SLDS 1**. Keep their style approach when you change them and do not restyle them to SLDS 2 unless the story asks for it (`sf-slds2-and-design-systems` section 4).
 
 ## 4. Regression & Verification Checklist
 - [ ] All existing triggers, Flows, Workflows, and Process Builders on impacted objects reviewed
@@ -39,3 +40,6 @@ Apply when `project.mode` is `"brownfield"` in `sdlc.config.json`. Existing orgs
 - [ ] Existing tests on impacted classes/objects still pass alongside new tests
 - [ ] Source-vs-org drift flagged if target sandbox differs from branch
 - [ ] Rollback plan documented (re-toggle CMDT flag, revert PR, or data backout)
+
+## 5. Related Skills
+- `sf-org-reuse-discovery`, `sf-greenfield-implementation`, `sf-apex-testing`, `sf-flow-automation`, `sf-metadata-deploy-retrieve`.

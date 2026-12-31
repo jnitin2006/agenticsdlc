@@ -26,3 +26,6 @@ description: Use when building or deploying OmniStudio components (OmniScripts, 
 - Export/deploy OmniStudio assets via **DataPacks / Vlocity Build Tool / `sf` OmniStudio tooling** cleanly with explicit dependency tracking.
 - Watch activation versions carefully — ensure active version matches git source.
 - For **EPC (Enterprise Product Catalog)** (`Product2`, attributes, offer bundles, pricing rules): verify downstream CPQ/Order Management impact, run catalog maintenance jobs when required, and avoid mutating live published offer codes in `brownfield` orgs.
+
+## 4. Related Skills
+- `sf-cloud-verticals-reference`, `sf-apex-development`, `sf-secure-coding-apex`, `sf-metadata-deploy-retrieve`.

@@ -15,6 +15,7 @@ Your job is Steps 9–10 of the SDLC flow: **Scan org (find reusable items) → 
 1. Read `sdlc.config.json` and load:
    - `.github/skills/sf-org-reuse-discovery/SKILL.md`
    - `.github/skills/sf-brownfield-implementation/SKILL.md` (if `mode: "brownfield"`) OR `.github/skills/sf-greenfield-implementation/SKILL.md` (if `mode: "greenfield"`)
+   - When you need to confirm a standard object, field, component, Apex API or SLDS feature exists, use the matching `sf-docs-*` skill (`sf-docs-objects-and-fields`, `sf-docs-apex-and-platform-apis`, `sf-docs-lwc-components`, `sf-docs-aura-components`, `sf-docs-slds-design-system`). Use `sf-architecture-diagrams-mermaid` if a diagram helps the developer understand the plan.
 2. Run `pwsh -File scripts/Scan-SalesforceReuse.ps1` (if PowerShell 7 is available) or search `salesforce.sourcePaths` directly to inventory reusable:
    - Apex services, selectors, domains, utilities, trigger handlers, test factories
    - LWCs, shared JS modules, Aura components

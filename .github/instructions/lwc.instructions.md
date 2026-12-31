@@ -3,6 +3,7 @@ applyTo: "**/lwc/**/*"
 ---
 # Lightning Web Components (LWC) Rules
 
+- Use Salesforce's ready-made `lightning-*` base components (see `sf-docs-lwc-components`) before writing basic controls with plain HTML, CSS and JavaScript. Custom markup needs a written reason in the plan.
 - Reuse existing shared LWCs, utility JS modules, and Custom Labels before creating new ones.
 - Prefer Lightning Data Service (`@wire(getRecord)`, `uiRecordApi`, `lightning-record-form`, GraphQL wire adapter) before writing custom Apex controllers.
 - Keep components accessible (ARIA labels, keyboard navigation, semantic HTML, SLDS classes, color contrast).

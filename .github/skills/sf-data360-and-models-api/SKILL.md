@@ -20,3 +20,6 @@ description: Use when integrating Salesforce Data Cloud / Data 360 (Data Kits, D
 - Configure model endpoints via official **Models API / Einstein Trust Layer** rather than calling raw third-party LLM keys directly from Apex (unless explicitly approved with Named Credentials + data governance review!).
 - Set bounded `max_tokens`, timeouts, retry/backoff for `429`/`5xx`, and explicit fallback handling when AI services are throttled or unavailable.
 - Validate/sanitize structured LLM output against strict schemas before writing ANY field back to Salesforce records!
+
+## 4. Related Skills
+- `sf-agentforce-ai-capabilities`, `sf-integration-development`, `sf-access-management`, `sf-data-mask-encryption-privacy`.

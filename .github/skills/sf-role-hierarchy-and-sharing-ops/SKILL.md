@@ -39,3 +39,6 @@ Remember: **Permission Set Assignment metadata is data, not deployable metadata*
 - [ ] Defer Sharing Calculations planned for massive bulk updates in production
 - [ ] Guest Sharing Rules strictly read-only & narrowly filtered
 - [ ] Authorized AND unauthorized personas tested via `System.runAs`
+
+## 6. Related Skills
+- `sf-access-management`, `sf-experience-cloud-config`, `sf-secure-coding-apex`, `sf-data-management-and-migration`.

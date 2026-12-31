@@ -32,3 +32,6 @@ global with sharing class OrgSandboxPostCopy implements SandboxPostCopy {
 - [ ] Update Remote Site Settings / Trusted URLs / Connected App callbacks for the sandbox URL.
 - [ ] Activate required **Permission Sets** and freeze/deactivate unneeded users.
 - [ ] Test `SandboxPostCopy` using `Test.testSandboxPostCopyScript(...)` inside an `@IsTest` unit test!
+
+## 4. Related Skills
+- `sf-org-and-scratch-management`, `sf-data-mask-encryption-privacy`, `sf-data-management-and-migration`, `sf-apex-development`.

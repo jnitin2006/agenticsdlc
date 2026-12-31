@@ -23,3 +23,6 @@ description: Use when creating or updating Salesforce Custom Applications, Custo
 - Grant App Visibility (`applicationVisibilities`) and Tab Visibility (`tabSettings`) via **Permission Sets**, not Profiles!
 - Verify `profileActionOverrides` in retrieved `CustomApplication` XML before deploying in `brownfield` orgs to prevent overwriting unrelated org assignments.
 - Remember to test navigation under the **target persona user** (not System Admin).
+
+## 5. Related Skills
+- `sf-ui-and-metadata-config`, `sf-access-management`, `sf-slds2-and-design-systems`.

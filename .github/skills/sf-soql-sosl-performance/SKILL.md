@@ -30,3 +30,24 @@ For objects that may exceed 200k+ records (Account, Contact, Case, Opportunity, 
 - [ ] Minimal field selection + explicit `LIMIT` where bounded
 - [ ] `WITH USER_MODE` (or justified `SYSTEM_MODE`) applied
 - [ ] Zero unescaped dynamic string concatenation
+
+## 5. Query Correctness & Related Skills
+- Before querying, confirm the object and field API names exist (repo metadata, `sf sobject describe`, or `sf-docs-objects-and-fields`). Never guess a field name.
+- Relationship queries: parent-to-child subqueries use the child relationship name (for example `Contacts`, `Custom_Children__r`); child-to-parent paths use the lookup name (`Account.Name`, `Parent__r.Name`), at most 5 levels up.
+
+**Choosing the query shape**
+| Need | Shape |
+|------|-------|
+| Parent fields on child rows | Dot path: `SELECT Name, Account.Industry FROM Contact` |
+| Child rows under each parent | Subquery: `SELECT Name, (SELECT LastName FROM Contacts) FROM Account` |
+| Counts, sums, min/max | Aggregate with `GROUP BY` (and `HAVING` to filter groups) |
+| Parents that have / do not have certain children | Semi-join / anti-join: `WHERE Id IN (SELECT AccountId FROM Case WHERE ...)` / `NOT IN (...)` |
+| Text search across fields or objects | SOSL `FIND ... RETURNING ...` |
+
+- Filter in the `WHERE` clause, not in Apex after the query.
+- Always add `ORDER BY` when the order matters or when using `LIMIT`/`OFFSET`.
+- Read Custom Metadata with `getAll()` / `getInstance()` instead of SOQL.
+
+**Related skills**
+- `sf-apex-development` (Selector layer).
+- `sf-docs-apex-and-platform-apis` (SOQL/SOSL reference), `sf-docs-objects-and-fields`.

@@ -66,3 +66,7 @@ Include this table in every implementation plan:
 - Two services doing similar queries/DML on the same object
 - Creating a field whose meaning duplicates an existing field
 - Hardcoding a string when a matching Custom Label exists
+
+## 7. Related Skills
+- The doc skills, to check what Salesforce already provides before building: `sf-docs-objects-and-fields` (standard objects and fields), `sf-docs-lwc-components` (base components), `sf-docs-aura-components`, `sf-docs-apex-and-platform-apis` (built-in Apex classes and APIs), `sf-docs-slds-design-system` (SLDS classes and styling hooks).
+- `sf-metadata-and-tooling-api` (read-only org queries).

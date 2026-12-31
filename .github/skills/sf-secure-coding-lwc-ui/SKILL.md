@@ -28,3 +28,29 @@ description: Use when writing or auditing Lightning Web Components, Aura, or Vis
 ## 5. CSP & Cross-Origin Safety
 - Use exact HTTPS origins in **Trusted URLs** / CORS (never wildcards).
 - If using `window.postMessage`, ALWAYS validate `event.origin` against an explicit allow-list and never pass secrets with targetOrigin `'*'`.
+
+## 6. LWC Security Review Checklist
+**JavaScript — block these:**
+- `eval`, `new Function`, `setTimeout`/`setInterval` with a string, `document.write`.
+- Setting `innerHTML` / `outerHTML` / `insertAdjacentHTML` with data, or creating `<script>` elements.
+- Adding values to `window` or `globalThis`, or changing built-in prototypes.
+- `javascript:` URLs anywhere.
+- Hidden versions of the above: bracket access (`window['ev' + 'al']`), unicode escapes, `Reflect` calls, or names built from strings.
+
+**Templates:**
+- `lwc:inner-html` only with content from a trusted, sanitized source.
+- Bound `href`, `src` and `srcdoc` values are validated (section 2).
+- Bound inline `style` values do not come from user input.
+- Every `<iframe>` has a `sandbox` attribute.
+
+**`*.js-meta.xml`:**
+- `isExposed` and `<targets>` are no wider than the story needs (be careful with Experience Cloud targets).
+- `@api` properties set from App Builder do not carry secrets or control security decisions.
+
+**Apex used by the component:** `@AuraEnabled(cacheable=true)` only for reads; `with sharing` and `WITH USER_MODE`; no permission bypass.
+
+Report findings by severity (Critical, High, Medium, Low) with file, line and fix. Never weaken a security rule to make a test or lint pass.
+
+## 7. Related Skills
+- `sf-code-analyzer-and-apexguru` — automated ESLint/LWC security scans.
+- `sf-secure-coding-apex` (server side), `sf-security-audit-compliance` (pre-PR gate).

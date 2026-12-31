@@ -27,6 +27,8 @@ Your job is Step 12 of the SDLC flow: **Develop story (reuse, org-aware)**.
    - Deploy / Metadata / DevOps / 2GP → `sf-metadata-deploy-retrieve`, `sf-metadata-and-tooling-api`, `sf-devops-cicd-and-conflicts`, `sf-packaging-2gp-and-post-install`, `sf-sandbox-management-and-post-copy`, `sf-org-and-scratch-management`
    - Experience / Agentforce / Data 360 → `sf-experience-cloud-config`, `sf-agentforce-ai-capabilities`, `sf-agentforce-lifecycle-and-testing`, `sf-data360-and-models-api`
    - Industries / Service / Verticals → `sf-omnistudio-and-industries`, `sf-service-cloud-omnichannel`, `sf-digital-engagement-and-itsm`, `sf-cloud-verticals-reference`
+   - CLI / Logging / Monitoring → `sf-cli-org-operations`, `sf-platform-tracing-and-observability`
+   - Official docs (confirm a component, attribute, object, field, Apex class/method or SLDS class/hook exists before using it — never guess) → `sf-docs-lwc-components`, `sf-docs-aura-components`, `sf-docs-objects-and-fields`, `sf-docs-apex-and-platform-apis`, `sf-docs-slds-design-system`
 3. Strictly follow the approved plan — do not make unrelated refactors or touch unrelated metadata (especially in brownfield orgs).
 4. Enforce security by default: `with sharing` (or `inherited sharing`), `WITH USER_MODE` / `stripInaccessible`, bind variables, no hardcoded secrets/IDs, Permission Sets over Profiles.
 5. Write comprehensive tests alongside implementation (`@TestSetup`, positive/negative/bulk/`System.runAs` permission tests, mocks for callouts).

@@ -24,3 +24,6 @@ description: Use when designing or implementing Salesforce Custom Metadata Types
 - Name clearly: `Bypass_Automation__mdt` or `Feature_Flag__mdt` (`Is_Active__c`, `Description__c`, `JIRA_Ref__c`).
 - Document every temporary flag with a removal/cleanup JIRA ticket so flags don't rot forever.
 - Grant CMDT read access via **Permission Sets** when accessed from LWC/Flow/user-mode Apex (`WITH USER_MODE`).
+
+## 4. Related Skills
+- `sf-data-model-configuration`, `sf-ui-and-metadata-config`, `sf-apex-development`, `sf-flow-automation`.

@@ -1,4 +1,4 @@
-# Salesforce Skills Catalog (54 Original Skills)
+# Salesforce Skills Catalog (59 Skills)
 
 Located in `.github/skills/<skill-name>/SKILL.md`, loaded progressively by GitHub Copilot. Loaded only from this project (never from outside the repository). Covers the main Salesforce platform domains plus core Agentic SDLC, brownfield/greenfield, and secure-coding workflows.
 
@@ -19,7 +19,7 @@ Located in `.github/skills/<skill-name>/SKILL.md`, loaded progressively by GitHu
 - `sf-mobile-and-offline-development` — Native mobile capabilities, offline briefcase & GraphQL priming
 
 ## 3. Frontend, Design Systems, Accessibility & CMS (6)
-- `sf-slds2-and-design-systems` — SLDS 1 → SLDS 2 migration, styling hooks/tokens, validation
+- `sf-slds2-and-design-systems` — Working with SLDS: base components vs blueprints, utility classes, global/component styling hooks, working with older SLDS 1 components, SLDS 1 → SLDS 2 (Cosmos) migration, SLDS Linter
 - `sf-lwc-accessibility-and-rtl` — WCAG 2.1 AA, `@sa11y/jest`, keyboard/focus, RTL layout checks
 - `sf-lwc-lds-and-graphql` — `uiRecordApi`/`uiObjectInfoApi`/GraphQL wire adapter & cache sync
 - `sf-lwc-typescript-and-modernization` — TypeScript LWC, widget modernization, runtime observability
@@ -71,3 +71,11 @@ Located in `.github/skills/<skill-name>/SKILL.md`, loaded progressively by GitHu
 - `sf-service-cloud-omnichannel` — Queues/Skills/Attribute routing, Omni Flows, Presence, Supervisor, Voice, Email-to-Case
 - `sf-digital-engagement-and-itsm` — Web/In-App/WhatsApp channels, ITSM incidents/SLAs/CMDB/Slack/Teams
 - `sf-cloud-verticals-reference` — Sales, B2B Commerce, Field Service, Education, Nonprofit, Life Sciences, Consumer Goods, Marketing & Insurance
+
+## 9. Salesforce Documentation Lookup (5)
+Tell the agent where to confirm facts in official Salesforce documentation (this repo first, then the official site, then the connected org, then ask the developer). Never invent an API.
+- `sf-docs-lwc-components` — LWC guide, full `lightning-*` base component library (use ready-made components first), wire adapters, UI API, SLDS
+- `sf-docs-aura-components` — Aura guide, `aura:component` and `lightning:*` base component library (use ready-made components first), `$A` APIs, Visualforce
+- `sf-docs-objects-and-fields` — Standard objects, fields and field types (Object and Field Reference, `sf sobject describe`)
+- `sf-docs-apex-and-platform-apis` — Apex Reference and Developer Guide, SOQL/SOSL, limits, REST, Metadata, Tooling, Bulk, GraphQL, Platform Events, CDC, CLI
+- `sf-docs-slds-design-system` — SLDS 1 (older components) and SLDS 2 sites: utility classes, blueprints, styling hooks, icons, SLDS Linter guide

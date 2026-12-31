@@ -30,3 +30,6 @@ description: Use when building Salesforce Unlocked or Managed Second-Generation 
   - **Zero synchronous callouts** inside `onInstall` (enqueue async job if needed, mindful of subscriber limits).
 - Always cover fresh install (`null` previousVersion) AND upgrade paths using `Test.testInstall(...)` in unit tests!
 - Plan **push upgrades** in waves (pilot/internal orgs → early adopters → general population) with telemetry monitoring between waves.
+
+## 5. Related Skills
+- `sf-devops-cicd-and-conflicts`, `sf-org-and-scratch-management`, `sf-metadata-deploy-retrieve`, `sf-apex-testing`.
