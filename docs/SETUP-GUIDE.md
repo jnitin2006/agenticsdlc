@@ -81,7 +81,7 @@ The kit turns GitHub Copilot in VS Code into a careful Salesforce team member. Y
 3. Looks for existing Salesforce code and settings it can reuse, then proposes a plan.
 4. After you approve the plan, writes the code and tests.
 5. Checks the work (tests, security, deployment checks) and shows you a summary.
-6. After you approve, and after you confirm the commit, opens a Pull Request.
+6. After you approve, and after you confirm the commit, opens a Pull Request with a plain-English title and description that anyone can understand.
 
 It **stops and waits for you** at four points (the gates): open questions, branch pull, plan and changes. It never merges a Pull Request.
 

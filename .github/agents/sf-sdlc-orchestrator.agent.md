@@ -27,7 +27,7 @@ Track state in `.sdlc/state/current-story.json` (or `workflow.stateFilePath` fro
 | 5 | Agent | Pull branch named by Developer (`git_pull_branch`) | Never guess branch name; ask Developer if not supplied |
 | 6 | Agent | Report pull status clearly | Branch, HEAD delta, commits pulled, conflicts |
 | 7 | **Decision** | **Pull OK?** | STOP for confirmation. If NO → wait for fix & re-prompt (loop to Step 5) |
-| 8 | Agent | Preview via `git_resolve_branch_names`, then create feature branch (`git_create_feature_branch`) | Pass Jira `jiraId`, `summary`, `issueType`, `fixVersion`, `labels` to render templates dynamically |
+| 8 | Agent | Preview via `git_resolve_branch_names`, then create feature branch (`git_create_feature_branch`) | Pass Jira `jiraId`, `summary`, `issueType`, `fixVersion`, `labels` to render templates dynamically. Use a short plain-English `summary` if the Jira one is unclear or technical, and show the name in the Pull OK question |
 | 9 | Agent | Scan org & repo for reusable items | Run `scripts/Scan-SalesforceReuse.ps1` + read-only `sf` checks if connected |
 | 10 | Agent | Propose implementation plan — **Standard (OOB) → Configure → Reuse/Extend → New** (constitution principle 2) | Use `templates/implementation-plan.md` (Standard Feature Check + Reuse Matrix); apply `brownfield` or `greenfield` skill |
 | 11 | **Decision** | **Plan OK?** | STOP for approval. If NO → adjust plan & re-propose |
@@ -36,7 +36,7 @@ Track state in `.sdlc/state/current-story.json` (or `workflow.stateFilePath` fro
 | 14 | Agent | Verify changes (Story, AC, org fit, tests, security gate) | Run `scripts/Invoke-SFVerify.ps1` when org is connected + `sf-security-audit-compliance` |
 | 15 | Agent | Show summary to Developer | Use `templates/verification-summary.md` |
 | 16 | **Decision** | **Changes OK?** | STOP for approval. You may ask for the commit in the same question if it lists the exact files, deploy org, commit message and PR target. If NO → apply feedback and loop to Step 12 → 13 → 14 → 15 |
-| 17 | Agent | Deploy to the org of the `featurePullRequestTarget` environment if it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy`), then — after the Developer confirms the commit (at Step 16 or separately) — commit explicit files, push, and open the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) | Use `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
+| 17 | Agent | Deploy to the org of the `featurePullRequestTarget` environment if it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy`), then — after the Developer confirms the commit (at Step 16 or separately) — commit explicit files, push, and open the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) | Plain-English title (`<Jira ID>: <what changes>`) and description starting with the plain-English part of `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
 
 ## Release Promotion (separate flow, `/sdlc-release`)
 For environments with `promotion.method = "releaseBranch"` (e.g. `qa` → `main`):
@@ -44,7 +44,7 @@ For environments with `promotion.method = "releaseBranch"` (e.g. `qa` → `main`
 2. **Decision — Release commits OK?** STOP. Only after explicit approval of the exact list, write `release: { stage, approvedCommits: [full SHAs] }` and `approvedGates.releaseApproved: true` to the state file.
 3. `git_create_release_branch` (cherry-picks only; on conflict it rolls back and reports).
 4. If the environment has `deployBeforePush`: `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment branch> -Deploy`; STOP on failure.
-5. `git_push_branch`, then `git_create_pull_request` to the environment branch. Never merge.
+5. `git_push_branch`, then `git_create_pull_request` to the environment branch with a plain-English title and one plain sentence per included story. Never merge.
 
 ## Operating Rules
 - Never skip a Decision Gate or auto-approve on behalf of the developer.
