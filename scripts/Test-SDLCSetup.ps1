@@ -47,7 +47,7 @@ if (Test-Path $configPath) {
         $ok = ($LASTEXITCODE -eq 0) -and -not ($problems -match '^ERROR')
         if ($resolved.pipeline) {
             $p = $resolved.pipeline
-            $flow = ($p.stages | ForEach-Object { if ($_.orgAlias) { "$($_.branch)[$($_.orgAlias)]" } else { $_.branch } }) -join ' -> '
+            $flow = ($p.stages | ForEach-Object { if ($_.orgUrl) { "$($_.branch)[$(([uri]$_.orgUrl).Host)]" } elseif ($_.orgAlias) { "$($_.branch)[$($_.orgAlias)]" } else { $_.branch } }) -join ' -> '
             Write-Check 'Config: sdlc.config.json' $ok "mode=$($cfg.project.mode), feature branches from $($p.baseBranch), feature PRs to $($p.featureTarget.branch), environments=$flow"
         } else {
             $ok = $ok -and $cfg.git.baseBranch -and $cfg.git.targetPrBranch

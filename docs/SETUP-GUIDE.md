@@ -265,7 +265,7 @@ python scripts/validate_config.py
 The minimum things to fill in for a new project:
 
 - `project.name` and `project.mode`
-- `branches` and `environments`: your branches and the sandbox alias of each environment that has one
+- `branches` and `environments`: your branches and the sandbox address (`salesforceOrgUrl`) of each environment that has one
 - `jira.baseUrl` and `jira.projectKey`
 - `jira.acceptanceCriteriaFields`, if your team stores Acceptance Criteria in a custom field
 
@@ -431,10 +431,10 @@ Follow [C5](#c5-corporate-proxy-and-company-certificates). Typical signs that yo
 
 ### Step 9. Sign in to Salesforce
 
-Follow [C6](#c6-sign-in-to-your-salesforce-orgs). If Salesforce also uses SSO, use your company's My Domain address so the browser shows the SSO page, for example:
+Follow [C6](#c6-sign-in-to-your-salesforce-orgs). If Salesforce also uses SSO, use the sandbox's own address (the `salesforceOrgUrl` of its environment) so the browser shows the SSO page. The alias is your own choice, for example:
 
 ```powershell
-sf org login web --alias demo_sf_dev --instance-url https://yourcompany--dev.sandbox.my.salesforce.com
+sf org login web --alias my_dev --instance-url https://yourcompany--dev.sandbox.my.salesforce.com
 ```
 
 ### Step 10. Check that everything works
@@ -653,18 +653,20 @@ To set one in PowerShell for your user account:
 
 ## C6. Sign in to your Salesforce orgs
 
-Log in once to **every sandbox named in `environments`** (`salesforceOrgAlias`) that you will deploy to, using **exactly** the alias written in the settings file:
+Log in once to **every sandbox named in `environments`** that you will deploy to:
 
 ```powershell
-# Sandbox (use your My Domain URL if your company requires it)
-sf org login web --alias demo_sf_dev --instance-url https://test.salesforce.com
+# Use the sandbox's address from salesforceOrgUrl in sdlc.config.json. The alias is your own choice.
+sf org login web --alias my_qa --instance-url https://yourcompany--qa.sandbox.my.salesforce.com
 
-# Check
+# Check: the "Instance Url" column must show the same address
 sf org list
 ```
 
+- When an environment has `salesforceOrgUrl`, the kit finds your login by that address, so any alias works. When it has only `salesforceOrgAlias`, you must use **exactly** that alias.
+- With company single sign-on (SSO), the browser opens your company sign-in page; sign in as usual. Using the sandbox's own address (not `https://test.salesforce.com`) is what sends you to the SSO page.
 - The Salesforce CLI stores the login securely on your computer. Never share it, and never commit `.sf/`, `.sfdx/`, `authurl.txt` or `sfdx-auth*.json`.
-- **Never** log in to production with an alias that an environment uses. Keep production aliases (for example `prod`) in `salesforce.protectedOrgAliases`; the kit refuses to deploy to or verify against them.
+- The kit always refuses production orgs and every org in `salesforce.protectedOrgUrls` / `salesforce.protectedOrgAliases`, whatever alias you use. Still, don't log in to production from this workspace unless you need to.
 - Do not run `sf org display --verbose` where others can see the output. It shows secrets.
 
 ## C7. Run the health check
@@ -815,7 +817,7 @@ pwsh -File scripts/Scan-SalesforceReuse.ps1 -OutputFormat markdown -OutFile .sdl
 
 | Risk | What stops it |
 |------|---------------|
-| Deploying to production | `salesforce.protectedOrgAliases`; the verify script refuses those aliases and the settings checker rejects them as environment sandboxes |
+| Deploying to production | The verify script checks the real org before every deploy or dry-run and refuses production orgs, any address in `salesforce.protectedOrgUrls`, any alias in `salesforce.protectedOrgAliases`, and logins that point at a different org than the environment's `salesforceOrgUrl`. The settings checker rejects protected orgs as environment sandboxes. |
 | Committing or pushing straight to an environment branch | Every environment branch plus the built-in list (`master`, `main`, `production`, `prod`, `release`) is protected in the Git tools |
 | Force-push | The push tool never force-pushes |
 | Committing secrets | Only exact file paths can be staged (no `git add .`, no wildcards), and secret-looking files are always refused |
@@ -836,7 +838,7 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 
 - **Enforced by code:** `branches` and `environments`, protected branches and blocked files, the Jira scope, the approval gates, deploy-before-push, the test level check, Code Analyzer severity (`failOnSeverity`, in the verify script), protected orgs and the host allow-list.
 - **Guidance** (agents follow it, your reviews confirm it): commit and PR title formats, coverage target, and Salesforce secure coding (sharing, CRUD/FLS, Permission Sets first, no hard-coded IDs). Secure coding is always on and is not a setting.
-- **Know the limits:** the approvals are saved in a file the agent can write. They stop mistakes and out-of-order steps, and every action is logged, but they do not replace branch protection, required reviewers and CI. Keep those turned on.
+- **Know the limits:** the approvals are saved in a file the agent can write. They stop mistakes and out-of-order steps, and every action is logged, but they do not replace branch protection, required reviewers and CI. Keep those turned on. The kit only controls its own tools: anyone can still run `git push` or `sf project deploy` by hand. See [What the kit controls and what it doesn't](./SECURITY-AND-CREDENTIALS.md#what-the-kit-controls-and-what-it-doesnt) for the settings that really lock things down.
 
 ## G3. If a secret leaks
 
@@ -869,7 +871,12 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 | `PR target "X" is not an environment branch` | PRs may only go to environment branches. Feature branches go to `featurePullRequestTarget`; release environments only through `/sdlc-release`. |
 | `only accepts PRs from release branches` | That environment is a release environment. Use `/sdlc-release`. |
 | The first PR fails because the branch doesn't exist | Create the environment branch on the Git host first ([B4](#b4-create-the-pipeline-branches-and-protect-them)). |
-| `SAFETY BLOCK: ... protected org alias` | You tried to verify or deploy against a production alias. Use a sandbox alias. |
+| `SAFETY BLOCK: ... protected org alias` | You tried to verify or deploy against a protected alias. Use a sandbox. |
+| `SAFETY BLOCK: ... is in salesforce.protectedOrgUrls` | That org is protected (for example UAT or production). The kit never deploys there; your release process does. |
+| `SAFETY BLOCK: ... but this environment's org is https://...` | Your alias points at a different org than the environment's `salesforceOrgUrl`. Run without `-TargetOrgAlias`, or log in to the right address: `sf org login web --instance-url <address>`. |
+| `SAFETY BLOCK: ... is a production org` | Production (and trial) orgs are always refused. Use a sandbox, scratch org or Developer Edition org. |
+| `SAFETY BLOCK: ... You are not logged in to https://...` | Log in to that sandbox once: `sf org login web --alias <any name> --instance-url <address>` ([C6](#c6-sign-in-to-your-salesforce-orgs)). |
+| `SAFETY BLOCK: ... could not confirm that ... is not a production org` | Your login has probably expired. Log in again with `sf org login web --instance-url <address>`. |
 | `Working tree has uncommitted changes` | Commit, stash or undo unrelated edits first. |
 | `Refusing glob/pathspec pattern` or `Refusing to stage blocked secret/sensitive file` | List exact file paths. Secret-looking files are never staged. |
 | `Jira project "X" is not allowed` / `Field(s) not allowed to be updated` | Add the project to `jira.allowedProjectKeys` or the field to `jira.updatableFields` (through a reviewed change). |
@@ -886,8 +893,9 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 **Project (tech lead)**
 
 - [ ] Kit files copied and `.gitignore` rules merged ([B2](#b2-add-the-kit-to-your-salesforce-repository))
-- [ ] `sdlc.config.json` filled in: mode, branches, environments and sandbox aliases, test levels, Jira address, project key, Acceptance Criteria fields ([B3](#b3-create-the-project-settings-file))
-- [ ] Production aliases listed in `salesforce.protectedOrgAliases`
+- [ ] `sdlc.config.json` filled in: mode, branches, environments and sandbox addresses (`salesforceOrgUrl`), test levels, Jira address, project key, Acceptance Criteria fields ([B3](#b3-create-the-project-settings-file))
+- [ ] Orgs developers must never touch (UAT, production) listed in `salesforce.protectedOrgUrls`, and production aliases in `salesforce.protectedOrgAliases`
+- [ ] The real locks are on ([What the kit controls and what it doesn't](./SECURITY-AND-CREDENTIALS.md#what-the-kit-controls-and-what-it-doesnt)): branch protection with required reviews on every environment branch, and developers have no deploy rights (Modify Metadata) in UAT and production
 - [ ] `jira.projectKey` (or `jira.allowedProjectKeys`) set; if both are empty, the Jira tools can reach every project
 - [ ] Brownfield: the existing Apex tests in each environment sandbox pass, or the team agrees that agents always pass `-TestClasses` (otherwise old failing tests block every verify and deploy)
 - [ ] `python scripts/validate_config.py` passes
@@ -902,7 +910,7 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 - [ ] Git sign-in done ([C1](#c1-sign-in-to-git))
 - [ ] Personal Jira and Git tokens created and given to VS Code ([C2](#c2-create-your-personal-jira-and-git-tokens), [C3](#c3-give-your-tokens-to-vs-code))
 - [ ] Company hosts allowed, and proxy/certificates set if needed ([C4](#c4-company-hosted-jira-or-git-allow-your-hosts), [C5](#c5-corporate-proxy-and-company-certificates))
-- [ ] Logged in to every environment sandbox with the exact alias ([C6](#c6-sign-in-to-your-salesforce-orgs))
+- [ ] Logged in once to every environment sandbox address (any alias when the environment has `salesforceOrgUrl`; the exact alias otherwise) ([C6](#c6-sign-in-to-your-salesforce-orgs))
 - [ ] Health check all `[PASS]`; `jira_whoami` and `git_whoami` work ([C7](#c7-run-the-health-check))
 - [ ] Auto-approve is off for push, PR and Jira write tools
 

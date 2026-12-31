@@ -122,15 +122,18 @@ function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
   const { rel, state } = readState(config, projectRoot);
   const d = state?.deployment;
   const hint = `Deploy first: pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch ${stage.branch} -Deploy`;
+  const orgLabel = stage.orgUrl || stage.orgAlias;
   if (!d) {
     throw new Error(
-      `DEPLOY BLOCK: environment "${stage.name}" requires a successful deployment to org "${stage.orgAlias}" before commit/push (none recorded in ${rel}). ${hint}`
+      `DEPLOY BLOCK: environment "${stage.name}" requires a successful deployment to org "${orgLabel}" before commit/push (none recorded in ${rel}). ${hint}`
     );
   }
   const problems = [];
   if (d.status !== 'Succeeded') problems.push(`last deployment status is "${d.status}"`);
-  if (d.stage !== stage.name || d.orgAlias !== stage.orgAlias) {
-    problems.push(`last deployment was to environment "${d.stage}" / org "${d.orgAlias}"`);
+  // The URL identifies the org for everyone; aliases are personal, so they are only compared when no URL is set.
+  const sameOrg = stage.orgUrl ? d.orgUrl === stage.orgUrl : d.orgAlias === stage.orgAlias;
+  if (d.stage !== stage.name || !sameOrg) {
+    problems.push(`last deployment was to environment "${d.stage}" / org "${(stage.orgUrl ? d.orgUrl : d.orgAlias) || '(unknown)'}"`);
   }
   if (d.sourceBranch !== branch) problems.push(`last deployment was from branch "${d.sourceBranch}"`);
   if (d.fingerprint !== fingerprint) problems.push('source files changed since the last deployment');

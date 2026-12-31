@@ -3,14 +3,20 @@
 .SYNOPSIS
     Runs standardized Salesforce verification for an environment: dry-run (or real) deploy, Apex tests, and Code Analyzer.
 .DESCRIPTION
-    The org is resolved from sdlc.config.json environments[] (salesforceOrgAlias) for -TargetBranch
-    (environment name or branch; default: branches.featurePullRequestTarget). An environment without an
-    org runs static checks only.
+    The org is resolved from sdlc.config.json environments[] for -TargetBranch (environment name or
+    branch; default: branches.featurePullRequestTarget). salesforceOrgUrl (the org's web address) is
+    preferred because Salesforce CLI aliases differ per developer: with a URL set, any alias you are
+    logged in with for that org works, and no alias is needed at all. An environment without an org
+    runs static checks only.
+    Before any deploy or dry-run the real org is checked (mcp-servers/shared/org-guard.js) and refused when
+    it is in salesforce.protectedOrgUrls or salesforce.protectedOrgAliases, is not the environment's
+    salesforceOrgUrl, or is a production org (anything other than a sandbox, scratch org or Developer
+    Edition org).
     The Apex test level is the environment apexTestLevel, else salesforce.defaultApexTestLevel (legacy
     configs without environments use RunSpecifiedTests when -TestClasses are given).
     -Deploy performs a REAL deployment to the environment org and, on success, records the deployed source
-    fingerprint in the workflow state file; the git MCP tools require that record before commit/push
-    for environments with deployBeforePush. Protected org aliases (salesforce.protectedOrgAliases) are always refused.
+    fingerprint and org URL in the workflow state file; the git MCP tools require that record before
+    commit/push for environments with deployBeforePush.
     Code Analyzer fails verification on findings at salesforce.codeAnalyzer.failOnSeverity or worse
     (1 = Critical ... 5 = Info; default 2). Old (version 2) config key names are accepted.
 .EXAMPLE
@@ -58,11 +64,38 @@ if ($pipeline) {
 }
 
 $stageOrg = if ($stage -and $stage['orgAlias']) { [string]$stage['orgAlias'] } else { '' }
+$stageUrl = if ($stage -and $stage['orgUrl']) { [string]$stage['orgUrl'] } else { '' }
 $org = if ($TargetOrgAlias) { $TargetOrgAlias } elseif ($stage) { $stageOrg } else { [string]$sf['targetOrgAlias'] }
 $stageLabel = if ($stage) { "environment=$($stage['name'])" } else { 'legacy config' }
 
 if ($org -and (@($sf['protectedOrgAliases']) -contains $org)) {
     throw "SAFETY BLOCK: Refusing to run verification/deploy commands against protected org alias '$org'."
+}
+if ($Deploy) {
+    if (-not $stage) { throw '-Deploy requires an environment (-TargetBranch).' }
+    # Aliases are personal nicknames, so another alias is only accepted when the org URL proves it is the same org.
+    if ($TargetOrgAlias -and -not $stageUrl -and $TargetOrgAlias -ne $stageOrg) { throw "-Deploy always uses the environment org ('$stageOrg'); do not override -TargetOrgAlias." }
+    if ($SourceDir) { throw '-Deploy deploys all salesforce.sourcePaths; -SourceDir is not allowed.' }
+    if (-not $org -and -not $stageUrl) { throw "Environment '$($stage['name'])' has no salesforceOrgUrl or salesforceOrgAlias; nothing to deploy to." }
+}
+
+# Check the real org (by web address) before any deploy or dry-run: protected URLs/aliases, the
+# environment's expected URL, and production orgs are refused. A dry-run with -TargetOrgAlias may use
+# another org, but the other checks still apply.
+$orgDisplay = $org
+if (($org -or $stageUrl) -and ($Deploy -or -not $SkipDeployDryRun)) {
+    $expectedUrl = if ($TargetOrgAlias -and -not $Deploy) { '' } else { $stageUrl }
+    $guardArgs = @((Join-Path $repoRoot 'mcp-servers/shared/org-guard.js'), '--config', $configPath)
+    if ($org) { $guardArgs += @('--org', $org) }
+    if ($expectedUrl) { $guardArgs += @('--expected-url', $expectedUrl) }
+    $guardJson = & node @guardArgs
+    $guard = ($guardJson | Out-String | ConvertFrom-Json -AsHashtable)
+    if (-not $guard['ok']) {
+        throw "SAFETY BLOCK: Refusing to use org '$(if ($org) { $org } else { $stageUrl })': $(@($guard['problems']) -join '; ')."
+    }
+    $org = [string]$guard['target']
+    $orgDisplay = "$(if ($guard['alias']) { $guard['alias'] } else { $guard['target'] }) <$($guard['url'])>"
+    Write-Host "Org check passed: $orgDisplay ($($guard['organizationType']))" -ForegroundColor Green
 }
 
 $sourcePaths = @($sf['sourcePaths'])
@@ -81,7 +114,7 @@ if ($testLevel -eq 'RunSpecifiedTests' -and $TestClasses.Count -eq 0) {
     $testLevel = 'RunLocalTests'
 }
 
-Write-Host "`n=== Salesforce Verification ($stageLabel | org=$(if ($org) { $org } else { '(none)' }) | testLevel=$testLevel | mode=$($cfg['project']['mode'])) ===" -ForegroundColor Cyan
+Write-Host "`n=== Salesforce Verification ($stageLabel | org=$(if ($orgDisplay) { $orgDisplay } elseif ($stageUrl) { $stageUrl } else { '(none)' }) | testLevel=$testLevel | mode=$($cfg['project']['mode'])) ===" -ForegroundColor Cyan
 
 function Get-SourceFingerprint {
     # Pin the config to this repo so the hash matches what the git MCP server computes.
@@ -112,11 +145,6 @@ function Save-Deployment([hashtable]$Record) {
 
 # 1. Deploy (real, -Deploy) or dry-run validation
 if ($Deploy) {
-    if (-not $stage) { throw '-Deploy requires an environment (-TargetBranch).' }
-    if ($TargetOrgAlias -and $TargetOrgAlias -ne $stageOrg) { throw "-Deploy always uses the environment org ('$stageOrg'); do not override -TargetOrgAlias." }
-    if ($SourceDir) { throw '-Deploy deploys all salesforce.sourcePaths; -SourceDir is not allowed.' }
-    if (-not $org) { throw "Environment '$($stage['name'])' has no salesforceOrgAlias; nothing to deploy to." }
-
     $existing = @($sourcePaths | Where-Object { Test-Path (Join-Path $repoRoot $_) })
     if ($existing.Count -eq 0) { throw "No source directories found: $($sourcePaths -join ', ')" }
     $branch = (& git -C $repoRoot rev-parse --abbrev-ref HEAD).Trim()
@@ -135,7 +163,9 @@ if ($Deploy) {
     Save-Deployment ([ordered]@{
         stage        = $stage['name']
         stageBranch  = $stage['branch']
-        orgAlias     = $org
+        orgAlias     = if ($guard['alias']) { [string]$guard['alias'] } else { $org }
+        orgUrl       = [string]$guard['url']
+        orgId        = [string]$guard['orgId']
         sourceBranch = $branch
         status       = if ($ok) { 'Succeeded' } else { 'Failed' }
         fingerprint  = $before.fingerprint
@@ -144,7 +174,7 @@ if ($Deploy) {
         deployedAt   = (Get-Date).ToUniversalTime().ToString('o')
     })
     if (-not $ok) { throw "Salesforce deployment to '$org' failed (exit code $LASTEXITCODE). Fix and redeploy before commit/push." }
-} elseif (-not $org) {
+} elseif (-not $org -and -not $stageUrl) {
     Write-Host "[1/2] [SKIPPED] No org for $stageLabel - dry-run deploy and Apex tests skipped; static checks only." -ForegroundColor Yellow
 } elseif (-not $SkipDeployDryRun) {
     if (Test-Path (Join-Path $repoRoot $src)) {

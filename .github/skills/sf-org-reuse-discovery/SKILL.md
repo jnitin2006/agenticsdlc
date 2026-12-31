@@ -47,7 +47,7 @@ If PowerShell is unavailable, search `salesforce.sourcePaths` across every metad
 | Integration | Named Credentials, External Credentials, HTTP callout utilities | Reuse auth credential and retry/callout wrapper |
 
 ## 4. Optional Read-Only Org Check (When Connected)
-When the `featurePullRequestTarget` environment (or the environment being promoted to) has a `salesforceOrgAlias` that is authenticated (read-only queries only):
+When the `featurePullRequestTarget` environment (or the environment being promoted to) has an org (`salesforceOrgUrl` or `salesforceOrgAlias`) that you are logged in to (read-only queries only):
 - Query Tooling API or `sf org list metadata` for metadata that may exist in the org but not yet in local source.
 - Check `FlowDefinitionView` (active Flows), `ApexTrigger` (active triggers), and `EntityDefinition` / `FieldDefinition` on impacted objects.
 

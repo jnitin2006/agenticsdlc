@@ -3,8 +3,8 @@
  *
  *   branches.createFeatureBranchesFrom   branch every feature branch is created from
  *   branches.featurePullRequestTarget    environment whose branch receives feature-branch PRs
- *   environments[]                       ordered { name, branch, salesforceOrgAlias, deployBeforePush,
- *                                        apexTestLevel, promotion }
+ *   environments[]                       ordered { name, branch, salesforceOrgUrl, salesforceOrgAlias,
+ *                                        deployBeforePush, apexTestLevel, promotion }
  *     promotion.method = "pullRequest"   feature branches open PRs straight into the environment (default)
  *     promotion.method = "releaseBranch" a release branch is created from createReleaseBranchFrom, approved
  *                                        commits are cherry-picked from cherryPickCommitsFrom, and only that
@@ -12,7 +12,7 @@
  *
  * Old configs (version 2 `pipeline.stages`) are translated by upgradeConfig(). When neither is present
  * the legacy git.* keys (baseBranch, targetPrBranch, promotion*) still work.
- * The normalised result keeps the internal stage shape { name, branch, orgAlias, requireDeploy,
+ * The normalised result keeps the internal stage shape { name, branch, orgUrl, orgAlias, requireDeploy,
  * testLevel, promoteVia: { type: "pr" | "release", ... } } used by the MCP tools and gates.
  * Pure functions only (unit-testable).
  */
@@ -21,6 +21,7 @@
 const { renderTemplate, formatDateTokens, sanitizeBranchSegment } = require('./branch-template');
 const { TEST_LEVELS } = require('../shared/gates');
 const { upgradeConfig, hasEnvironments } = require('../shared/config-model');
+const { normalizeOrgUrl } = require('../shared/org-guard');
 
 const DEFAULT_RELEASE_TEMPLATE = 'release/{targetBranch}-{date}-{time}';
 const DATE_TOKENS = ['date', 'dateIso', 'time', 'year', 'month', 'day'];
@@ -106,6 +107,12 @@ function validatePipeline(config = {}) {
   const names = new Set();
   const branches = new Set();
   const protectedOrgs = (c.salesforce?.protectedOrgAliases || []).map((a) => String(a).toLowerCase());
+  const rawUrls = c.salesforce?.protectedOrgUrls;
+  if (rawUrls !== undefined && !Array.isArray(rawUrls)) errors.push('salesforce.protectedOrgUrls must be a list of web addresses');
+  const protectedUrls = Array.isArray(rawUrls) ? rawUrls.map(normalizeOrgUrl).filter(Boolean) : [];
+  (Array.isArray(rawUrls) ? rawUrls : []).forEach((u, i) => {
+    if (!normalizeOrgUrl(u)) errors.push(`salesforce.protectedOrgUrls[${i}] "${u}" is not a valid https web address`);
+  });
   envs.forEach((s, i) => {
     const label = `environments[${i}]`;
     if (!s || !nonEmpty(s.name)) errors.push(`${label}.name is required`);
@@ -120,12 +127,20 @@ function validatePipeline(config = {}) {
     if (nonEmpty(org) && protectedOrgs.includes(org.toLowerCase())) {
       errors.push(`${label}.salesforceOrgAlias "${org}" is listed in salesforce.protectedOrgAliases (orgs the tools must never deploy to)`);
     }
-    if (s.deployBeforePush === true && !nonEmpty(org)) {
-      errors.push(`${label}.deployBeforePush is true but no salesforceOrgAlias is set`);
+    const url = s.salesforceOrgUrl;
+    if (url !== undefined && typeof url !== 'string') errors.push(`${label}.salesforceOrgUrl must be text`);
+    else if (nonEmpty(url) && !normalizeOrgUrl(url)) {
+      errors.push(`${label}.salesforceOrgUrl "${url}" is not a valid https web address, e.g. "https://yourcompany--qa.sandbox.my.salesforce.com"`);
+    } else if (nonEmpty(url) && protectedUrls.includes(normalizeOrgUrl(url))) {
+      errors.push(`${label}.salesforceOrgUrl "${url}" is listed in salesforce.protectedOrgUrls (orgs the tools must never deploy to)`);
+    }
+    const hasOrg = nonEmpty(org) || nonEmpty(url);
+    if (s.deployBeforePush === true && !hasOrg) {
+      errors.push(`${label}.deployBeforePush is true but no salesforceOrgUrl or salesforceOrgAlias is set`);
     }
     if (s.apexTestLevel !== undefined) {
       if (!TEST_LEVELS.includes(s.apexTestLevel)) errors.push(`${label}.apexTestLevel must be one of ${TEST_LEVELS.join(', ')}`);
-      else if (!nonEmpty(org)) errors.push(`${label}.apexTestLevel is set but no salesforceOrgAlias is set (tests need an org)`);
+      else if (!hasOrg) errors.push(`${label}.apexTestLevel is set but no salesforceOrgUrl or salesforceOrgAlias is set (tests need an org)`);
     }
     if (s.promotion !== undefined) {
       const method = methodOf(s);
@@ -178,14 +193,17 @@ function normalizePipeline(config = {}) {
   const name = b.featureBranchName || {};
   const stages = envs.map((s, i) => {
     const orgAlias = String(s.salesforceOrgAlias || '').trim();
+    const orgUrl = normalizeOrgUrl(s.salesforceOrgUrl);
+    const hasOrg = Boolean(orgAlias || orgUrl);
     const type = METHODS[methodOf(s)];
     const stage = {
       name: s.name.trim(),
       branch: s.branch.trim(),
+      orgUrl,
       orgAlias,
-      requireDeploy: s.deployBeforePush !== undefined ? Boolean(s.deployBeforePush) : Boolean(orgAlias),
+      requireDeploy: s.deployBeforePush !== undefined ? Boolean(s.deployBeforePush) : hasOrg,
       // Apex test level for this environment's org; falls back to salesforce.defaultApexTestLevel.
-      testLevel: orgAlias ? s.apexTestLevel || c.salesforce?.defaultApexTestLevel || '' : '',
+      testLevel: hasOrg ? s.apexTestLevel || c.salesforce?.defaultApexTestLevel || '' : '',
       promoteVia: { type },
     };
     if (type === 'release') {

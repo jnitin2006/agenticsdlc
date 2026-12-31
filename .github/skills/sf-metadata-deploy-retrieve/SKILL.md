@@ -6,7 +6,7 @@ description: Use when deploying or retrieving Salesforce metadata, managing mani
 # Metadata Deploy & Retrieve Operations
 
 ## 1. Safety Routing (Non-Prod vs Protected Orgs)
-- Always check `sdlc.config.json` → `salesforce.protectedOrgAliases` before running any deploy.
+- Always check `sdlc.config.json` → `salesforce.protectedOrgUrls` and `salesforce.protectedOrgAliases` before running any deploy (`Invoke-SFVerify.ps1` also refuses production orgs automatically).
 - **Non-prod (Dev/Sandbox/Scratch)**: default to `--dry-run` first; promote full deploy only with explicit developer confirmation.
 - **Protected / Prod / Release orgs**: block direct agent deploys. Generate a validated manifest/PR artifact for CI/CD pipeline execution.
 
@@ -52,7 +52,7 @@ When a story adds several dependent items, deploy them in dependency order (or t
 ## 6. Validate, Then Quick Deploy
 - Validate first (`--dry-run`); a successful validation returns a job ID.
 - If the org allows it, `sf project deploy quick --job-id <id>` deploys the validated package without re-running tests (valid for about 10 days and only while nothing changes in between).
-- In this kit, the agent always deploys through `scripts/Invoke-SFVerify.ps1`, which records the deployed source for the commit check. Never deploy to an alias in `salesforce.protectedOrgAliases`.
+- In this kit, the agent always deploys through `scripts/Invoke-SFVerify.ps1`, which records the deployed source for the commit check. Never deploy to production or to an org in `salesforce.protectedOrgUrls` / `salesforce.protectedOrgAliases`.
 
 ## 7. Related Skills
 - `sf-cli-org-operations`, `sf-devops-cicd-and-conflicts`, `sf-docs-apex-and-platform-apis` (Metadata API and CLI reference).
