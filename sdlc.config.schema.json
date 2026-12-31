@@ -144,9 +144,17 @@
               "main"
             ]
           },
+          "salesforceOrgUrl": {
+            "type": "string",
+            "description": "Web address (My Domain URL) of the org (sandbox) for this environment, the same for every developer. Recommended over salesforceOrgAlias because aliases are personal: with a URL set, the tools find your login for that org whatever alias you gave it, and refuse to deploy if your alias points at a different org. Leave out or empty when this branch has no org. Must not be in salesforce.protectedOrgUrls.",
+            "default": "",
+            "examples": [
+              "https://yourcompany--qa.sandbox.my.salesforce.com"
+            ]
+          },
           "salesforceOrgAlias": {
             "type": "string",
-            "description": "Salesforce CLI alias of the org (sandbox) for this environment, as shown by 'sf org list'. Leave out or empty when this branch has no org: verification then runs static checks only and nothing is deployed. Must not be in salesforce.protectedOrgAliases.",
+            "description": "Salesforce CLI alias of the org (sandbox) for this environment, as shown by 'sf org list'. Aliases are personal, so prefer salesforceOrgUrl; when both are set, the URL decides which org is right and this alias is only the default login to use. Leave out or empty when this branch has no org: verification then runs static checks only and nothing is deployed. Must not be in salesforce.protectedOrgAliases.",
             "default": "",
             "examples": [
               "qa_sandbox",
@@ -155,11 +163,11 @@
           },
           "deployBeforePush": {
             "type": "boolean",
-            "description": "When true, changes headed for this environment must deploy successfully to salesforceOrgAlias (pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy) before the tools allow commit/push. Default: true when salesforceOrgAlias is set, otherwise false. Set false to only dry-run."
+            "description": "When true, changes headed for this environment must deploy successfully to this environment's org (pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy) before the tools allow commit/push. Default: true when salesforceOrgUrl or salesforceOrgAlias is set, otherwise false. Set false to only dry-run."
           },
           "apexTestLevel": {
             "type": "string",
-            "description": "Apex tests to run when deploying to this environment's org. Needs salesforceOrgAlias. Default: salesforce.defaultApexTestLevel. NoTestRun = no Apex tests (sandboxes only); RunSpecifiedTests = only the test classes you name (-TestClasses); RunLocalTests = all tests in your org except managed packages; RunAllTestsInOrg = every test, including managed packages.",
+            "description": "Apex tests to run when deploying to this environment's org. Needs salesforceOrgUrl or salesforceOrgAlias. Default: salesforce.defaultApexTestLevel. NoTestRun = no Apex tests (sandboxes only); RunSpecifiedTests = only the test classes you name (-TestClasses); RunLocalTests = all tests in your org except managed packages; RunAllTestsInOrg = every test, including managed packages.",
             "enum": [
               "NoTestRun",
               "RunSpecifiedTests",
@@ -241,10 +249,24 @@
           "items": {
             "type": "string"
           },
-          "description": "Org aliases the tools and scripts must NEVER deploy to or verify against (e.g. production). An environment may not use one of these.",
+          "description": "Org aliases the tools and scripts must NEVER deploy to or verify against (e.g. production). An environment may not use one of these. Aliases are personal, so also list the web addresses in protectedOrgUrls.",
           "default": [
             "prod",
             "production"
+          ]
+        },
+        "protectedOrgUrls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Web addresses of orgs the tools and scripts must NEVER deploy to or verify against (e.g. UAT or anything owned by the release team), whatever alias a developer uses for them. Production orgs are always refused, even when not listed. An environment may not use one of these.",
+          "default": [],
+          "examples": [
+            [
+              "https://yourcompany--uat.sandbox.my.salesforce.com",
+              "https://yourcompany.my.salesforce.com"
+            ]
           ]
         },
         "defaultApexTestLevel": {

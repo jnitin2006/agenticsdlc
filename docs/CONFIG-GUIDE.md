@@ -161,9 +161,10 @@ The ordered list of places code moves through. **Required**, at least one. All *
 |---------|----------------|---------|--------------|
 | `name` | text (**required**, unique) | — | Short name used in commands and messages, for example `qa`, `uat`, `prod`. |
 | `branch` | branch name (**required**, unique) | — | The Git branch of this environment. Must already exist on the Git host. |
-| `salesforceOrgAlias` | Salesforce CLI alias, or leave out | none | The sandbox that belongs to this environment, as shown by `sf org list`. Leave it out (or `""`) when the environment has no sandbox; deploy checks are then reported as SKIPPED. Must **not** be one of `salesforce.protectedOrgAliases`. Every developer must log in with this same alias. |
-| `deployBeforePush` | `true` \| `false` | `true` when `salesforceOrgAlias` is set | `true`: a change headed for this environment must **deploy successfully to its sandbox** (`Invoke-SFVerify.ps1 -Deploy`) before it can be committed, pushed or opened as a PR. `false`: only a dry-run (validation) is done. Needs `salesforceOrgAlias`. |
-| `apexTestLevel` | `NoTestRun` \| `RunSpecifiedTests` \| `RunLocalTests` \| `RunAllTestsInOrg` | `salesforce.defaultApexTestLevel` | The Apex tests run when deploying or validating against this sandbox. Needs `salesforceOrgAlias`. See [4.8](#48-choose-the-apex-test-level). |
+| `salesforceOrgUrl` | the org's web address, or leave out | none | **Recommended.** The sandbox that belongs to this environment, by its address (My Domain URL), for example `https://yourcompany--qa.sandbox.my.salesforce.com`. It is the same for every developer, so each person can give their login any alias they like. The kit finds your login for this address and refuses to deploy if your alias points at another org. The Lightning address (`…lightning.force.com`) is accepted too. Must **not** be in `salesforce.protectedOrgUrls`. See [4.5](#45-give-an-environment-a-sandbox-change-it-or-remove-it). |
+| `salesforceOrgAlias` | Salesforce CLI alias, or leave out | none | Older way to name the sandbox, as shown by `sf org list`. Aliases are **personal nicknames**, so with only an alias every developer must use exactly this alias, and the kit cannot tell which org it really points to. When `salesforceOrgUrl` is also set, the URL decides and this alias is only the default login to try. Leave both out (or `""`) when the environment has no sandbox; deploy checks are then reported as SKIPPED. Must **not** be one of `salesforce.protectedOrgAliases`. |
+| `deployBeforePush` | `true` \| `false` | `true` when the environment has a sandbox (`salesforceOrgUrl` or `salesforceOrgAlias`) | `true`: a change headed for this environment must **deploy successfully to its sandbox** (`Invoke-SFVerify.ps1 -Deploy`) before it can be committed, pushed or opened as a PR. `false`: only a dry-run (validation) is done. Needs a sandbox. |
+| `apexTestLevel` | `NoTestRun` \| `RunSpecifiedTests` \| `RunLocalTests` \| `RunAllTestsInOrg` | `salesforce.defaultApexTestLevel` | The Apex tests run when deploying or validating against this sandbox. Needs a sandbox. See [4.8](#48-choose-the-apex-test-level). |
 | `promotion` | object | `{ "method": "pullRequest" }` | How code arrives in this environment. See below. |
 
 **Settings inside `promotion`**
@@ -181,7 +182,8 @@ The ordered list of places code moves through. **Required**, at least one. All *
 |---------|----------------|---------|-----------|--------------|
 | `apiVersion` | text, for example `"67.0"` | `"67.0"` | Guidance | API version for new metadata files. |
 | `sourcePaths` | list of folders (**required**) | `["force-app/main/default"]` | Enforced | Your Salesforce source folders. `-Deploy` and the deploy fingerprint use **all** of them, so any later edit needs a new deploy. The dry run and Code Analyzer use only the **first** folder unless you pass `-SourceDir`. `Scan-SalesforceReuse.ps1` scans all of them. |
-| `protectedOrgAliases` | list of aliases | `["prod", "production"]` | Enforced | Orgs the kit must **never** deploy to or validate against. An environment that uses one of these aliases is a settings error. |
+| `protectedOrgAliases` | list of aliases | `["prod", "production"]` | Enforced | Org aliases the kit must **never** deploy to or validate against. An environment that uses one of these aliases is a settings error. Aliases are personal, so this only catches people who use these exact names; list the addresses in `protectedOrgUrls` too. |
+| `protectedOrgUrls` | list of org web addresses | `[]` | Enforced | Orgs the kit must **never** deploy to or validate against, **whatever alias** a developer uses for them. Put UAT and any org owned by the release team here, for example `["https://yourcompany--uat.sandbox.my.salesforce.com", "https://yourcompany.my.salesforce.com"]`. An environment that uses one of these addresses is a settings error. **Production orgs are always refused**, even when not listed (see [4.9](#49-turn-deploy-before-push-on-or-off)). |
 | `defaultApexTestLevel` | `NoTestRun` \| `RunSpecifiedTests` \| `RunLocalTests` \| `RunAllTestsInOrg` | `RunLocalTests` | Enforced | Apex test level for every environment that does not set its own `apexTestLevel`. |
 | `minimumCodeCoverage` | whole number 0–100 | `85` | Guidance | Apex code coverage the agent must reach before you approve changes. The verify script does **not** measure it; the agent checks it from the test run (for example `sf apex run test --code-coverage --target-org <alias>`), and your CI can enforce it. |
 | `codeAnalyzer.enabled` | `true` \| `false` | `true` | Enforced (verify script) | Runs Salesforce Code Analyzer during verification when the plugin is installed (otherwise reported as SKIPPED). |
@@ -258,9 +260,10 @@ Personal overrides (environment variables such as `JIRA_TIMEOUT_MS` or `GIT_PROV
 - a required section is missing (`version`, `project`, `salesforce`, `git`, `jira`, `workflow`), `branches.createFeatureBranchesFrom` is missing, there is no environment, `salesforce.sourcePaths` is empty, or `project.mode` is not `brownfield`/`greenfield`;
 - two environments share a `name` or a `branch`;
 - `featurePullRequestTarget` does not match an environment, or matches a `releaseBranch` environment;
-- `deployBeforePush: true` or `apexTestLevel` is set on an environment without `salesforceOrgAlias`;
+- `deployBeforePush: true` or `apexTestLevel` is set on an environment without `salesforceOrgUrl` or `salesforceOrgAlias`;
 - an `apexTestLevel` or `defaultApexTestLevel` is not one of the four values;
-- an environment uses an alias from `salesforce.protectedOrgAliases`;
+- an environment uses an alias from `salesforce.protectedOrgAliases` or an address from `salesforce.protectedOrgUrls`;
+- a `salesforceOrgUrl` or `protectedOrgUrls` entry is not a valid `https://` address;
 - the first environment uses `releaseBranch` without `cherryPickCommitsFrom`;
 - a `releaseBranchName` does not start with a fixed folder, or two release environments have overlapping fixed starts;
 - `minimumCodeCoverage` is not a whole number 0–100, or `failOnSeverity` is not 1–5;
@@ -348,10 +351,10 @@ git fetch origin
 git push origin origin/main:refs/heads/uat
 ```
 
-**Step 2 — Log in to the sandbox.** Every developer who will deploy there uses the **same alias**:
+**Step 2 — Log in to the sandbox.** Every developer who will deploy there logs in to its address once. The alias is their own choice:
 
 ```powershell
-sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
+sf org login web --alias uat_sandbox --instance-url https://yourcompany--uat.sandbox.my.salesforce.com
 ```
 
 **Step 3 — Add the environment.**
@@ -359,7 +362,7 @@ sf org login web --alias uat_sandbox --instance-url https://test.salesforce.com
 With the helper:
 
 ```powershell
-pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name uat -Branch uat -OrgAlias uat_sandbox -ApexTestLevel RunLocalTests `
+pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name uat -Branch uat -OrgUrl https://yourcompany--uat.sandbox.my.salesforce.com -ApexTestLevel RunLocalTests `
   -ReleaseBranch -CherryPickFrom qa -ReleaseBranchName 'release/{source}-{target}-{dateIso}-{time}' -After qa
 pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name main -CherryPickFrom uat
 ```
@@ -372,7 +375,7 @@ Or by hand — insert it in the right place in `environments` (order matters) an
   {
     "name": "uat",
     "branch": "uat",
-    "salesforceOrgAlias": "uat_sandbox",
+    "salesforceOrgUrl": "https://yourcompany--uat.sandbox.my.salesforce.com",
     "apexTestLevel": "RunLocalTests",
     "promotion": {
       "method": "releaseBranch",
@@ -432,19 +435,23 @@ Example: remove `uat` again.
 ### 4.5 Give an environment a sandbox, change it, or remove it
 
 ```powershell
-# Give qa a sandbox (deploy-before-push switches on automatically)
-pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgAlias qa_sandbox -ApexTestLevel RunSpecifiedTests
+# Give qa a sandbox by its address (deploy-before-push switches on automatically)
+pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgUrl https://yourcompany--qa.sandbox.my.salesforce.com -ApexTestLevel RunSpecifiedTests
 
 # Point qa at another sandbox
-pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgAlias qa_sandbox2
+pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgUrl https://yourcompany--qa2.sandbox.my.salesforce.com
 
 # Remove the sandbox but keep the environment (also removes apexTestLevel and deployBeforePush)
-pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgAlias ''
+pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgUrl '' -OrgAlias ''
 ```
 
-By hand: set or change `salesforceOrgAlias`. To remove the sandbox, delete `salesforceOrgAlias`, `apexTestLevel` and `deployBeforePush` from that environment (the last two need a sandbox).
+By hand: set or change `salesforceOrgUrl`. To remove the sandbox, delete `salesforceOrgUrl`, `salesforceOrgAlias`, `apexTestLevel` and `deployBeforePush` from that environment (the last two need a sandbox).
 
-A different sandbox per developer is not supported: an environment has one alias, and every developer logs in with that alias.
+**Where to find the address:** open the sandbox in your browser and copy the start of the address bar up to `.com`, or run `sf org display --target-org <your alias>` and copy **Instance Url**. Sandbox addresses look like `https://<company>--<sandbox name>.sandbox.my.salesforce.com`. The address stays the same when a sandbox is refreshed.
+
+**Why an address and not an alias:** an alias is a nickname each developer picks on their own computer (`sf org login web --alias …`). Two people can use the same alias for different orgs, so an alias alone cannot prove which org it is. With `salesforceOrgUrl` set, the kit asks the Salesforce CLI which org each login really points to, so `qa`, `my_qa` or no alias at all all work, and a wrong alias is refused.
+
+A different sandbox per developer is not supported: an environment has one sandbox.
 
 ### 4.6 Change where feature PRs go
 
@@ -486,12 +493,18 @@ Helper: `-Update -Name main -CherryPickFrom qa -CreateReleaseBranchFrom main`.
 
 ### 4.9 Turn "deploy before push" on or off
 
-When an environment has a `salesforceOrgAlias`, `deployBeforePush` is `true` unless you set it to `false`. Before you commit, push or open a PR towards it, the change must have deployed successfully:
+When an environment has a sandbox (`salesforceOrgUrl` or `salesforceOrgAlias`), `deployBeforePush` is `true` unless you set it to `false`. Before you commit, push or open a PR towards it, the change must have deployed successfully:
 
 ```powershell
 pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch main -Deploy -TestClasses "AccountServiceTest"
 ```
 
+- **Org safety check first.** Before any dry-run or deploy, the script asks the Salesforce CLI which org the login really points to and **stops** (`SAFETY BLOCK`) when:
+  - the org's address is in `salesforce.protectedOrgUrls`, or its alias is in `salesforce.protectedOrgAliases`;
+  - the environment has a `salesforceOrgUrl` and the login points at a different org;
+  - the org is a **production org**: anything that is not a sandbox, a scratch org or a Developer Edition org. This also blocks trial orgs. It cannot be turned off. Production is deployed by your release process, never by the kit;
+  - the check itself fails (for example an expired login). The kit then refuses rather than guesses.
+- The deploy record also stores the org's address. With `salesforceOrgUrl` set, the commit check compares addresses, not aliases.
 - Every folder in `salesforce.sourcePaths` is deployed **from your computer** (not only the changed files), and a **fingerprint** of those folders is recorded. Any later edit means you must deploy again. In a shared sandbox, pull the latest base branch first and agree on deploy timing, so you don't overwrite a teammate's work.
 - Always pass the story's test classes with `-TestClasses`. Without them, `RunSpecifiedTests` falls back to `RunLocalTests` and runs every test in the org.
 - Push and PR also need the branch checked out with **no uncommitted changes** in `sourcePaths`, so exactly what was deployed is what gets pushed.
@@ -504,9 +517,9 @@ All verify options:
 | Option | Meaning |
 |--------|---------|
 | `-TargetBranch <environment>` | Which environment (name or branch). Default: `branches.featurePullRequestTarget`. |
-| `-Deploy` | Real deploy to the environment's sandbox, and record it. `-TargetOrgAlias`, if given, must be the environment's own org; `-SourceDir` is not allowed. |
+| `-Deploy` | Real deploy to the environment's sandbox, and record it. `-TargetOrgAlias`, if given, must point at the environment's own org (any alias works when `salesforceOrgUrl` is set); `-SourceDir` is not allowed. |
 | `-TestClasses "A,B"` | Test classes for `RunSpecifiedTests`. |
-| `-TargetOrgAlias <alias>` | Dry-run against a different org (never a protected one). |
+| `-TargetOrgAlias <alias>` | Dry-run against a different org (never a protected or production one). |
 | `-SourceDir <path>` | Dry-run one folder instead of the first source path. |
 | `-SkipDeployDryRun` | Skip the dry-run. |
 | `-SkipCodeAnalyzer` | Skip the Code Analyzer scan. |
@@ -548,7 +561,7 @@ If you change the naming standard for all projects, also change both presets and
 ]
 ```
 
-**QA → UAT → production with four sandboxes** (branches `bdev → bqa → buat → main`):
+**QA → UAT → production with four sandboxes** (branches `bdev → bqa → buat → main`; sandboxes named by address so every developer can use their own aliases):
 
 ```json
 "branches": {
@@ -562,9 +575,9 @@ If you change the naming standard for all projects, also change both presets and
   }
 },
 "environments": [
-  { "name": "dev",  "branch": "bdev", "salesforceOrgAlias": "xdev", "apexTestLevel": "RunSpecifiedTests" },
-  { "name": "qa",   "branch": "bqa",  "salesforceOrgAlias": "xqa",  "apexTestLevel": "RunLocalTests" },
-  { "name": "uat",  "branch": "buat", "salesforceOrgAlias": "xuat", "apexTestLevel": "RunLocalTests",
+  { "name": "dev",  "branch": "bdev", "salesforceOrgUrl": "https://acme--xdev.sandbox.my.salesforce.com", "apexTestLevel": "RunSpecifiedTests" },
+  { "name": "qa",   "branch": "bqa",  "salesforceOrgUrl": "https://acme--xqa.sandbox.my.salesforce.com",  "apexTestLevel": "RunLocalTests" },
+  { "name": "uat",  "branch": "buat", "salesforceOrgUrl": "https://acme--xuat.sandbox.my.salesforce.com", "apexTestLevel": "RunLocalTests",
     "promotion": { "method": "releaseBranch", "createReleaseBranchFrom": "buat", "cherryPickCommitsFrom": "bqa",
                    "releaseBranchName": "release/{source}-{target}-{dateIso}-{time}" } },
   { "name": "prod", "branch": "main",
@@ -577,9 +590,26 @@ If you change the naming standard for all projects, also change both presets and
 |------|--------|---------|-------------------|
 | Story | `feature/CRM-1234-add-account-rating` | `bdev`, then (same branch) `bqa` | `xdev`, then `xqa` |
 | QA → UAT (`/sdlc-release uat`) | `release/qa-uat-2026-12-29-1722` | `buat` | `xuat` |
-| UAT → production (`/sdlc-release prod`) | `release/uat-prod-2026-12-29-1722` | `main` | none (production stays in `protectedOrgAliases`; deploy it through your release process) |
+| UAT → production (`/sdlc-release prod`) | `release/uat-prod-2026-12-29-1722` | `main` | none (production orgs are always refused; deploy it through your release process) |
 
 Feature branches can never open a PR straight into `buat` or `main`; those environments only accept their own release branches.
+
+**Developers deploy only up to QA; a release manager handles UAT and production.** Leave `salesforceOrgUrl` out of `uat` and `prod`, so the kit never deploys there, and list their addresses as protected, so no alias can reach them:
+
+```json
+"salesforce": {
+  "protectedOrgAliases": ["prod", "production"],
+  "protectedOrgUrls": ["https://acme--xuat.sandbox.my.salesforce.com", "https://acme.my.salesforce.com"]
+},
+"environments": [
+  { "name": "dev", "branch": "bdev", "salesforceOrgUrl": "https://acme--xdev.sandbox.my.salesforce.com", "deployBeforePush": true },
+  { "name": "qa",  "branch": "bqa",  "salesforceOrgUrl": "https://acme--xqa.sandbox.my.salesforce.com",  "deployBeforePush": true },
+  { "name": "uat", "branch": "buat", "promotion": { "method": "releaseBranch", "cherryPickCommitsFrom": "bqa" } },
+  { "name": "prod", "branch": "main", "promotion": { "method": "releaseBranch", "cherryPickCommitsFrom": "buat" } }
+]
+```
+
+Keeping `uat` and `prod` in the list keeps their branches protected and lets the release manager use `/sdlc-release`. Whether developers can merge into them is decided by branch protection on the Git host, not by this file ([What the kit controls and what it doesn't](./SECURITY-AND-CREDENTIALS.md#what-the-kit-controls-and-what-it-doesnt)).
 
 ---
 

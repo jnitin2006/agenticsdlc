@@ -805,6 +805,7 @@ server.registerTool(
     return {
       stage: stage.name,
       targetBranch: stage.branch,
+      salesforceOrgUrl: stage.orgUrl || '(none)',
       salesforceOrgAlias: stage.orgAlias || '(none)',
       deployBeforePush: stage.requireDeploy,
       apexTestLevel: stage.testLevel || '(none)',
@@ -923,7 +924,7 @@ server.registerTool(
       cherryPicked: picked,
       deployBeforePush: stage.requireDeploy,
       nextStep: stage.requireDeploy
-        ? `Deploy to "${stage.orgAlias}" (pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch ${stage.branch} -Deploy), then git_push_branch and git_create_pull_request.`
+        ? `Deploy to "${stage.orgUrl || stage.orgAlias}" (pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch ${stage.branch} -Deploy), then git_push_branch and git_create_pull_request.`
         : 'git_push_branch, then git_create_pull_request.',
     };
   }

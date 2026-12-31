@@ -9,15 +9,15 @@
 .EXAMPLE
     pwsh -File scripts/Edit-SDLCEnvironment.ps1 -List
 .EXAMPLE
-    # Add a UAT sandbox between qa and main
-    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name uat -Branch uat -OrgAlias uat_sandbox -After qa
+    # Add a UAT sandbox between qa and main (the URL is the same for everyone; aliases are personal)
+    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name uat -Branch uat -OrgUrl https://yourcompany--uat.sandbox.my.salesforce.com -After qa
 .EXAMPLE
     # Add an environment that only receives approved cherry-picks through release branches
     pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Add -Name prod -Branch prod -ReleaseBranch -CherryPickFrom uat -ReleaseBranchName 'release/{source}-{target}-{dateIso}-{time}'
 .EXAMPLE
-    # Point an environment at another sandbox, or remove its sandbox (empty -OrgAlias)
-    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgAlias qa_sandbox2
-    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgAlias ''
+    # Point an environment at another sandbox, or remove its sandbox (empty -OrgUrl and -OrgAlias)
+    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgUrl https://yourcompany--qa2.sandbox.my.salesforce.com
+    pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name qa -OrgUrl '' -OrgAlias ''
 .EXAMPLE
     # Only validate (dry-run) for main instead of a real deploy before push; '' goes back to the default
     pwsh -File scripts/Edit-SDLCEnvironment.ps1 -Update -Name main -DeployBeforePush false
@@ -39,6 +39,7 @@ param(
     [string]$Name,
 
     [Parameter(ParameterSetName = 'Add')][Parameter(ParameterSetName = 'Update')][string]$Branch,
+    [Parameter(ParameterSetName = 'Add')][Parameter(ParameterSetName = 'Update')][AllowEmptyString()][string]$OrgUrl,
     [Parameter(ParameterSetName = 'Add')][Parameter(ParameterSetName = 'Update')][AllowEmptyString()][string]$OrgAlias,
     [Parameter(ParameterSetName = 'Add')][Parameter(ParameterSetName = 'Update')]
     [ValidateSet('', 'NoTestRun', 'RunSpecifiedTests', 'RunLocalTests', 'RunAllTestsInOrg')][string]$ApexTestLevel,
@@ -88,7 +89,7 @@ function Show-Environments {
         [pscustomobject]@{
             Name             = $_.name
             Branch           = $_.branch
-            SalesforceOrg    = if ($_.orgAlias) { $_.orgAlias } else { '(none)' }
+            SalesforceOrg    = if ($_.orgUrl) { $_.orgUrl } elseif ($_.orgAlias) { $_.orgAlias } else { '(none)' }
             DeployBeforePush = $_.requireDeploy
             ApexTests        = if ($_.testLevel) { $_.testLevel } else { '-' }
             HowChangesArrive = if ($_.promoteVia.type -eq 'release') { "release branch, cherry-picks from $($_.promoteVia.cherryPickFrom)" } else { 'pull request' }
@@ -125,6 +126,7 @@ switch ($PSCmdlet.ParameterSetName) {
     'Add' {
         if ((Find-Index $Name) -ge 0) { throw "An environment named '$Name' already exists. Use -Update." }
         $new = [ordered]@{ name = $Name; branch = $(if ($Branch) { $Branch } else { $Name }) }
+        if ($OrgUrl) { $new['salesforceOrgUrl'] = $OrgUrl }
         if ($OrgAlias) { $new['salesforceOrgAlias'] = $OrgAlias }
         if ($DeployBeforePush) { $new['deployBeforePush'] = $DeployBeforePush -eq 'true' }
         if ($ApexTestLevel) { $new['apexTestLevel'] = $ApexTestLevel }
@@ -144,9 +146,10 @@ switch ($PSCmdlet.ParameterSetName) {
         $e = $envs[$i]
         $oldBranch = $e['branch']
         if ($Branch) { $e['branch'] = $Branch }
-        if ($PSBoundParameters.ContainsKey('OrgAlias')) {
-            Set-Or-Clear $e 'salesforceOrgAlias' $OrgAlias
-            if (-not $OrgAlias) { foreach ($k in 'deployBeforePush', 'apexTestLevel') { if ($e.Contains($k)) { $e.Remove($k) } } }
+        if ($PSBoundParameters.ContainsKey('OrgUrl')) { Set-Or-Clear $e 'salesforceOrgUrl' $OrgUrl }
+        if ($PSBoundParameters.ContainsKey('OrgAlias')) { Set-Or-Clear $e 'salesforceOrgAlias' $OrgAlias }
+        if (($PSBoundParameters.ContainsKey('OrgUrl') -or $PSBoundParameters.ContainsKey('OrgAlias')) -and -not $e['salesforceOrgUrl'] -and -not $e['salesforceOrgAlias']) {
+            foreach ($k in 'deployBeforePush', 'apexTestLevel') { if ($e.Contains($k)) { $e.Remove($k) } }
         }
         if ($PSBoundParameters.ContainsKey('ApexTestLevel')) { Set-Or-Clear $e 'apexTestLevel' $ApexTestLevel }
         if ($PSBoundParameters.ContainsKey('DeployBeforePush')) { Set-Or-Clear $e 'deployBeforePush' $(if ($DeployBeforePush) { $DeployBeforePush -eq 'true' } else { '' }) }

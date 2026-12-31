@@ -5,10 +5,10 @@ description: Use when running Salesforce CLI (sf) commands for org inspection, a
 
 # Salesforce CLI (`sf`) Org Operations
 
-Always read the target environment's `salesforceOrgAlias` (`environments[]`; an empty alias means the environment has no org), `salesforce.protectedOrgAliases`, `salesforce.apiVersion`, and `salesforce.defaultApexTestLevel` from `sdlc.config.json`.
+Always read the target environment's `salesforceOrgUrl` / `salesforceOrgAlias` (`environments[]`; neither means the environment has no org), `salesforce.protectedOrgUrls`, `salesforce.protectedOrgAliases`, `salesforce.apiVersion`, and `salesforce.defaultApexTestLevel` from `sdlc.config.json`.
 
 ## 1. Non-Negotiable Prod Safety Guardrail
-- Before ANY deploy, push, data write, or anonymous Apex execution, verify the target org alias is **NOT** in `salesforce.protectedOrgAliases` (e.g., `prod`, `production`).
+- Before ANY deploy, push, data write, or anonymous Apex execution, verify the target org is **NOT** production and **NOT** protected: check its Instance Url (`sf org list`) against `salesforce.protectedOrgUrls` and its alias against `salesforce.protectedOrgAliases` (e.g., `prod`, `production`). Aliases are personal, so the address is what counts.
 - Prefer **dry-run validation** (`--dry-run`) during development & verification. Never execute destructive deletes against shared/prod orgs without explicit developer approval.
 
 ## 2. Common Generic `sf` v2 Commands

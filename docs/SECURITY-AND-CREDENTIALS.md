@@ -31,7 +31,7 @@
 - **Host allow-list:** tokens are only sent to well-known SaaS hosts (`api.github.com`, `github.com`, `gitlab.com`, `api.bitbucket.org`, `bitbucket.org`, `dev.azure.com`, `*.visualstudio.com`, `*.atlassian.net`). Self-hosted Jira/Git hosts must be added by the developer in `SDLC_ALLOWED_HOSTS` (git-ignored `.env`), **not** in `sdlc.config.json` (a PR could tamper with it). This applies in every credential mode because the servers always read `<project root>/.env`.
 - **Safe redirects:** auth headers are never forwarded to a different origin; cross-origin POST redirects, HTTPS→HTTP downgrades and redirects to non-allow-listed hosts are refused. Responses are capped at 5 MB.
 - **Gate enforcement in tools:** `git_create_feature_branch` needs Gates 1–2 (`openQuestionsResolved`, `pullConfirmed`), `git_stage_and_commit` additionally needs `planApproved`, and `git_push_branch` / `git_create_pull_request` additionally need `changesApproved` — all recorded in the state file, with `featureBranch` (written by `git_create_feature_branch` itself, which also resets Gates 3–4) equal to the branch being committed/pushed (`workflow.enforceGatesInTools`, default on; individual gates can be switched off with the matching `workflow.require*` flag; local break-glass `SDLC_ENFORCE_GATES=false`). The state file is writable by the agent, so treat this as defense in depth — keep CI checks, required reviewers and branch protection as the real authority, and **never enable auto-approve** for the push / PR / Jira write tools (they carry `destructiveHint` annotations so the client asks you).
-- **Deploy before commit:** for an environment with a `salesforceOrgAlias` (`deployBeforePush`, default on), commit/push/PR are refused until `scripts/Invoke-SFVerify.ps1 -Deploy` has recorded a successful deploy at the environment `apexTestLevel` (or stronger) whose source fingerprint matches the current `salesforce.sourcePaths`.
+- **Deploy before commit:** for an environment with a sandbox (`salesforceOrgUrl` or `salesforceOrgAlias`; `deployBeforePush`, default on), commit/push/PR are refused until `scripts/Invoke-SFVerify.ps1 -Deploy` has recorded a successful deploy to that org (matched by address when `salesforceOrgUrl` is set) at the environment `apexTestLevel` (or stronger) whose source fingerprint matches the current `salesforce.sourcePaths`.
 - **Releases:** `git_create_release_branch` only cherry-picks the commits recorded as approved (`releaseApproved`), and release environments only accept PRs from their own release branches.
 - **No merge capability:** neither server exposes a merge tool; Pull Requests are always merged by a human reviewer.
 - **Config can only tighten guardrails:** `git.protectedBranches` and `git.blockedStagePatterns` are *added* to a hard-coded baseline (`.env`, `*.pem`, `*.key`, `*.jks`, `*.p12`, `id_rsa*`, `secrets*.json`, …).
@@ -45,8 +45,31 @@
 - **Known limits:** the state file is writable by the agent (gates are defense in depth, not the final authority); there is no central audit shipping (point `SDLC_AUDIT_LOG` at a collected location); and tokens are still user-scoped PATs unless your org provides short-lived credentials or a GitHub App.
 
 ### Salesforce CLI Safety (`scripts/Invoke-SFVerify.ps1`)
-- Refuses to execute deploy/verify commands against any org alias in `salesforce.protectedOrgAliases` (`prod`, `production`, etc.).
-- Defaults to `--dry-run` validation. A real deploy happens only with `-Deploy`, which deploys to the environment's sandbox (`salesforceOrgAlias`, never a protected alias) and records a source fingerprint for the deploy-before-commit check.
+- Before any dry-run or deploy, asks the Salesforce CLI which org the login **really** points to (by its web address), then refuses it when:
+  - its address is in `salesforce.protectedOrgUrls` or its alias is in `salesforce.protectedOrgAliases`;
+  - it is not the environment's `salesforceOrgUrl` (a personal alias pointing at the wrong org);
+  - it is a **production org** — anything other than a sandbox, scratch org or Developer Edition org — whether listed or not;
+  - the check cannot be completed (it fails closed).
+- Org addresses are used because aliases are personal nicknames: two developers can give the same alias to different orgs. Access tokens from the CLI are never printed or stored.
+- Defaults to `--dry-run` validation. A real deploy happens only with `-Deploy`, which deploys to the environment's sandbox and records the org address and a source fingerprint for the deploy-before-commit check.
+
+### What the kit controls and what it doesn't
+
+The kit's checks apply **only to its own tools**: the Git MCP tools, the Jira MCP tools and `scripts/Invoke-SFVerify.ps1`. They stop the agent, and a developer using the kit, from making mistakes. They **cannot** stop someone who works outside the kit, for example by typing `git push` or `sf project deploy start` in a terminal, using another Git client, or deploying from Setup in the browser. The settings file and state file live on the developer's computer and can be edited.
+
+The real locks are set up outside the kit, by the people who own Git and Salesforce:
+
+| To make sure that… | Set this up (owner) | The kit's part |
+|--------------------|---------------------|----------------|
+| Nobody pushes straight to an environment branch | Branch protection on every environment branch: PRs only, no force-push, no deletion (Git admin) | Its Git tools refuse to commit or push to those branches |
+| Nothing is merged without review | Required reviewers and "Require review from Code Owners", with `CODEOWNERS` naming your team (Git admin) | Never merges; no merge tool exists |
+| Only tested code is merged | Required CI status checks, including a Salesforce validation deploy against the target org (DevOps) | Deploy-before-commit and dry-runs before the PR |
+| Developers can't deploy to UAT or production | No "Modify Metadata" / "Author Apex" permissions for developers in those orgs; deploys done only by CI with its own integration user (Salesforce admin) | Refuses production orgs and every org in `protectedOrgUrls` |
+| Production deploys are approved | A protected CI environment with required approvers (for example a GitHub Environment) (DevOps / release manager) | `/sdlc-release` prepares the release branch and PR; a person merges |
+| Changes to the kit's rules are reviewed | `CODEOWNERS` on `sdlc.config.json`, `AGENTS.md`, `.github/`, `scripts/` and `mcp-servers/` (Git admin) | Agents are told never to change these as part of a story |
+| Tokens can't do more than needed | Fine-grained or short-lived tokens with the smallest scopes; SSO enforced (security team) | Never stores tokens in files; host allow-list |
+
+If one of these locks is missing, the kit still works, but it is then the only safety net, and it can be bypassed.
 
 ## 3. Built-In Salesforce Security Gates
 Every story passes through:

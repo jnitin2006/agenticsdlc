@@ -4,7 +4,7 @@ agent: sf-sdlc-orchestrator
 ---
 Execute Step 17 of the SDLC flow for JIRA ID `${input:jiraId:Enter JIRA ID}`:
 1. Confirm Developer approved **Changes OK?**.
-2. Read `branches` and `environments` from `sdlc.config.json`. If the `featurePullRequestTarget` environment has a `salesforceOrgAlias` and `deployBeforePush` is not `false`, deploy first with `pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy -TestClasses "<the story's test classes>"` and STOP if it fails. Commit and push are refused until a successful deploy of the current source is recorded.
+2. Read `branches` and `environments` from `sdlc.config.json`. If the `featurePullRequestTarget` environment has a Salesforce org (`salesforceOrgUrl` or `salesforceOrgAlias`) and `deployBeforePush` is not `false`, deploy first with `pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy -TestClasses "<the story's test classes>"` and STOP if it fails. Commit and push are refused until a successful deploy of the current source is recorded.
 3. Inspect `git_status`, show the explicit files to stage (never `.env` or secret files), and **ask the Developer to confirm the commit** unless they already confirmed these exact files at the Changes OK gate. If the file list changed since then, ask again.
 4. After confirmation, commit using `git.commitMessageTemplate`, with the summary in plain words (for example "CRM-123: Show a rating on each account").
 5. Push the feature branch via `git_push_branch`.

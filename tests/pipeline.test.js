@@ -41,7 +41,7 @@ test('validatePipeline rejects unsafe or inconsistent pipelines', () => {
   const cases = [
     [withStages([{ name: 'qa', branch: 'qa' }, { name: 'qa', branch: 'qa2' }]), /duplicate environment name/],
     [withStages([{ name: 'p', branch: 'p', orgAlias: 'PROD' }], { featureTarget: 'p' }), /protectedOrgAliases/],
-    [withStages([{ name: 'qa', branch: 'qa', requireDeploy: true }]), /no salesforceOrgAlias/],
+    [withStages([{ name: 'qa', branch: 'qa', requireDeploy: true }]), /no salesforceOrgUrl or salesforceOrgAlias/],
     [withStages(CONFIG.pipeline.stages, { featureTarget: 'main' }), /release environment/],
     [withStages(CONFIG.pipeline.stages, { featureTarget: 'uat' }), /does not match/],
     [withStages([{ name: 'qa', branch: 'qa', orgAlias: 'x', testLevel: 'RunSomeTests' }]), /apexTestLevel must be one of/],
@@ -177,6 +177,40 @@ test('per-stage Apex test level: inherits salesforce.testLevel and the deploy mu
   assert.throws(() => assertDeployment(cfg, makeProject({ deployment: base }), args), /\(unknown\)/);
   assert.equal(assertDeployment(cfg, makeProject({ deployment: { ...base, testLevel: 'RunLocalTests' } }), args).enforced, true);
   assert.equal(assertDeployment(cfg, makeProject({ deployment: { ...base, testLevel: 'RunAllTestsInOrg' } }), args).enforced, true, 'stronger level is accepted');
+});
+
+test('environments with a salesforceOrgUrl: validation, defaults and the deploy record is matched by URL', () => {
+  delete process.env.SDLC_ENFORCE_GATES;
+  const v3 = (envs, salesforce = {}) => ({
+    salesforce: { protectedOrgAliases: ['prod'], ...salesforce },
+    branches: { createFeatureBranchesFrom: 'main', featurePullRequestTarget: 'dev' },
+    environments: envs,
+    workflow: CONFIG.workflow,
+  });
+  const dev = { name: 'dev', branch: 'dev', salesforceOrgUrl: 'https://Acme--Dev.sandbox.lightning.force.com/lightning/page/home' };
+  const cfg = v3([dev, { name: 'main', branch: 'main' }], { protectedOrgUrls: ['https://acme--uat.sandbox.my.salesforce.com'] });
+  assert.deepEqual(validatePipeline(cfg), []);
+  const stage = findStage(normalizePipeline(cfg), 'dev');
+  assert.equal(stage.orgUrl, 'https://acme--dev.sandbox.my.salesforce.com', 'URL is normalised to the My Domain address');
+  assert.equal(stage.requireDeploy, true, 'a URL alone counts as an org');
+
+  const bad = [
+    [v3([{ ...dev, salesforceOrgUrl: 'http://acme.my.salesforce.com' }]), /not a valid https/],
+    [v3([{ ...dev, salesforceOrgUrl: 'https://acme--uat.sandbox.my.salesforce.com/' }], { protectedOrgUrls: ['acme--uat.sandbox.my.salesforce.com'] }), /protectedOrgUrls/],
+    [v3([dev], { protectedOrgUrls: ['not a url'] }), /protectedOrgUrls\[0\]/],
+    [v3([{ name: 'dev', branch: 'dev', deployBeforePush: true }]), /no salesforceOrgUrl or salesforceOrgAlias/],
+  ];
+  for (const [c, re] of bad) assert.match(validatePipeline(c).join('\n'), re);
+
+  // Aliases are personal: with a URL set, the record must match the URL, whatever alias was used.
+  const deployment = { stage: 'dev', orgAlias: 'my_own_name', orgUrl: stage.orgUrl, sourceBranch: 'feature/X-1', status: 'Succeeded', fingerprint: 'abc' };
+  const args = { stage, branch: 'feature/X-1', fingerprint: 'abc' };
+  assert.equal(assertDeployment(cfg, makeProject({ deployment }), args).enforced, true);
+  assert.throws(
+    () => assertDeployment(cfg, makeProject({ deployment: { ...deployment, orgUrl: 'https://other.my.salesforce.com' } }), args),
+    /org "https:\/\/other/
+  );
+  assert.throws(() => assertDeployment(cfg, makeProject({ deployment: { ...deployment, orgUrl: undefined } }), args), /\(unknown\)/);
 });
 
 test('source fingerprint tracks working-tree content under sourcePaths only', () => {

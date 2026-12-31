@@ -8,7 +8,7 @@ The [project constitution](../AGENTS.md) applies to every task. If it isn't alre
 Before starting any task, read `sdlc.config.json` in the repository root. It is the single source of truth for:
 - `project.mode`: `brownfield` (existing org/repo — reuse-first, minimal blast radius) or `greenfield` (new org/repo — architecture scaffolding, clean conventions)
 - `branches`: `createFeatureBranchesFrom` (feature branches are cut from it), `featurePullRequestTarget` (the environment feature PRs go to), `featureBranchName` (`pattern`, `branchTypeByIssueType` mapping the Jira issue type to `{branchType}`, `maxSlugLength`) and `lowercaseBranchNames`.
-- `environments`: the ordered list of places code moves through — each has a `name`, a Git `branch`, an optional `salesforceOrgAlias` (empty = no org), `deployBeforePush` (defaults to true when an org is set), an optional `apexTestLevel` (defaults to `salesforce.defaultApexTestLevel`) and a `promotion` rule (`method`: `pullRequest`, or `releaseBranch` with `createReleaseBranchFrom`, `cherryPickCommitsFrom`, `releaseBranchName`). Environment branches are always protected and are the only allowed PR targets. Every setting is explained in [docs/CONFIG-GUIDE.md](../docs/CONFIG-GUIDE.md); old `pipeline.*` names still work.
+- `environments`: the ordered list of places code moves through — each has a `name`, a Git `branch`, an optional org — `salesforceOrgUrl` (its web address, preferred because aliases are personal) and/or `salesforceOrgAlias` (none = no org), `deployBeforePush` (defaults to true when an org is set), an optional `apexTestLevel` (defaults to `salesforce.defaultApexTestLevel`) and a `promotion` rule (`method`: `pullRequest`, or `releaseBranch` with `createReleaseBranchFrom`, `cherryPickCommitsFrom`, `releaseBranchName`). Environment branches are always protected and are the only allowed PR targets. Every setting is explained in [docs/CONFIG-GUIDE.md](../docs/CONFIG-GUIDE.md); old `pipeline.*` names still work.
 - `salesforce`: API version, source paths, protected org aliases, test level, minimum code coverage, Code Analyzer settings
 - `git`: provider, remote, commit/PR templates (optional extra `protectedBranches` / `blockedStagePatterns`)
 - `jira`: deployment type, project key, AC fields, comment prefixes
@@ -40,7 +40,7 @@ When executing a JIRA story, strictly follow this state machine and **STOP at ev
 
 ## 3. Non-Negotiable Security & Access Guardrails
 - **Never** commit, log, echo, or hardcode tokens, passwords, session IDs, `.env` files, or Salesforce auth URLs.
-- **Never** deploy directly to any alias listed in `salesforce.protectedOrgAliases` or push directly to any environment branch or branch in `git.protectedBranches`.
+- **Never** deploy directly to a production org, any org whose address is in `salesforce.protectedOrgUrls`, or any alias listed in `salesforce.protectedOrgAliases`, or push directly to any environment branch or branch in `git.protectedBranches`.
 - **Never** default Apex classes to `without sharing` without written justification in the plan and code comment.
 - Enforce CRUD/FLS (`WITH USER_MODE`, `Security.stripInaccessible`, or explicit `Schema.Describe` checks) on all user-facing data operations.
 - Prefer **Permission Sets** and **Permission Set Groups** over modifying Profiles.
