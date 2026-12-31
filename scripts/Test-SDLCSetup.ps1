@@ -29,6 +29,12 @@ foreach ($tool in @('node', 'git', 'sf', 'pwsh', 'python')) {
     $cmd = Get-Command $tool -ErrorAction SilentlyContinue
     if ($cmd) {
         $ver = try { (& $tool --version 2>&1 | Select-Object -First 1) } catch { 'detected' }
+        if ($tool -eq 'git' -and "$ver" -match '(\d+)\.(\d+)') {
+            # git merge-tree --write-tree (merge-conflict checks before deploy/push/PR) needs Git 2.38+.
+            $gitOk = ([int]$Matches[1] -gt 2) -or ([int]$Matches[1] -eq 2 -and [int]$Matches[2] -ge 38)
+            Write-Check "Runtime: $tool" $gitOk $(if ($gitOk) { "$ver" } else { "$ver - Git 2.38 or newer is required for the merge-conflict checks" })
+            continue
+        }
         Write-Check "Runtime: $tool" $true "$ver"
     } else {
         Write-Check "Runtime: $tool" ($tool -eq 'python') "Not found on PATH"

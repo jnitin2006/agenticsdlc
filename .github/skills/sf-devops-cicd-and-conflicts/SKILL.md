@@ -21,6 +21,8 @@ Common conflict hotspots in Salesforce repos:
 
 Always verify **zero leftover conflict markers** (`<<<<<<<`, `=======`, `>>>>>>>`) and run a dry-run deploy after resolving conflicts.
 
+In this kit, conflicts with an environment branch are found **before** deploy, push and PR (`MERGE CONFLICT`, listing the files; `mcp-servers/shared/deploy-plan.js`). The developer resolves them by merging the latest environment branch into the feature branch (`docs/SETUP-GUIDE.md` section F4); help them combine the two changes in each file, but never run the merge or the merge commit yourself.
+
 ## 3. Test Suites & Failure Triage
 - Group regression tests into focused **Apex Test Suites** (`sf apex run test --suite-names <suite>`) aligned with functional domains for fast CI feedback.
 - When triaging pipeline test failures, classify cleanly:

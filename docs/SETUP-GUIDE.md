@@ -41,6 +41,7 @@ This is the **one guide** you need to install, configure, run and look after the
   - [F1. Run a Jira story](#f1-run-a-jira-story)
   - [F2. Release to a later environment](#f2-release-to-a-later-environment)
   - [F3. Where the kit saves things](#f3-where-the-kit-saves-things)
+  - [F4. Shared sandboxes and merge conflicts](#f4-shared-sandboxes-and-merge-conflicts)
 - **Part G — Security and governance**
   - [G1. Built-in guardrails](#g1-built-in-guardrails)
   - [G2. What is enforced by code and what is guidance](#g2-what-is-enforced-by-code-and-what-is-guidance)
@@ -149,7 +150,7 @@ Every developer needs these on their computer. Each one must be on the `PATH` (y
 | VS Code | Latest | Yes | The editor | `winget install Microsoft.VisualStudioCode` |
 | GitHub Copilot + Copilot Chat extensions | Latest | Yes | The AI agent | Install from the VS Code Extensions view |
 | Node.js | 22 or newer (24+ if you need a proxy, see [C5](#c5-corporate-proxy-and-company-certificates)) | Yes | Runs the two MCP servers and the tests | `winget install OpenJS.NodeJS.LTS` |
-| Git | 2.30 or newer | Yes | Version control | `winget install Git.Git` |
+| Git | 2.38 or newer | Yes | Version control. 2.38+ is needed for the merge-conflict checks before deploy, push and PR | `winget install Git.Git` |
 | Salesforce CLI (`sf`) | v2 | Yes | Log in to orgs, deploy, run tests | `npm install --global @salesforce/cli` |
 | PowerShell 7 (`pwsh`) | 7.0 or newer | Yes | Runs the scripts in `scripts/` | `winget install Microsoft.PowerShell` |
 | Python | 3.11 or newer | Yes | Runs the settings and secret checker (`validate_config.py`), which CI also runs | `winget install Python.Python.3.12` |
@@ -809,6 +810,64 @@ To scan the repository for reusable components yourself:
 pwsh -File scripts/Scan-SalesforceReuse.ps1 -OutputFormat markdown -OutFile .sdlc/reports/reuse.md
 ```
 
+## F4. Shared sandboxes and merge conflicts
+
+Many developers deploy to the same sandbox (for example `sf_dev` for branch `bh_sf_dev`). With `salesforce.deployScope: "changedOnly"` (the default), every deploy and dry-run first:
+
+1. merges your branch with the **latest** environment branch in memory (your folder is not changed);
+2. stops on a **merge conflict**;
+3. sends **only the components your branch changes**, with the merged content, so teammates' work that is already merged stays in the sandbox;
+4. stops if it would **overwrite a teammate's work that is not merged yet**.
+
+Push and PR also stop on a merge conflict. Full details: [CONFIG-GUIDE 4.9](./CONFIG-GUIDE.md#49-turn-deploy-before-push-on-or-off).
+
+### Merge conflicts with an environment branch
+
+`MERGE CONFLICT: your branch conflicts with "bh_sf_dev" in 2 file(s): ...` means a teammate changed the same lines of those files, and their change is already in `bh_sf_dev`. Nothing was deployed, pushed or opened.
+
+Fix it yourself in the terminal (the agent does not merge or commit for you):
+
+```powershell
+git stash push --include-untracked      # only if you have uncommitted changes
+git fetch origin bh_sf_dev
+git merge origin/bh_sf_dev              # Git stops and marks the conflicting files
+# Open each listed file, keep both changes where needed, remove the <<<<<<< ======= >>>>>>> markers
+git add <each fixed file>
+git commit --no-edit                    # finishes the merge
+git stash pop                           # only if you stashed; fix and "git add" any new conflicts
+```
+
+Then deploy again (`Invoke-SFVerify.ps1 -TargetBranch bh_sf_dev -Deploy ...`) and let the agent commit, push and open the PR. Your branch now also contains the commits of `bh_sf_dev`; that is expected for a PR into it.
+
+If you are not sure how to combine the two changes, talk to the teammate who made the other change (`git log origin/bh_sf_dev -- <file>` shows who).
+
+### Someone else's work is in the sandbox (OVERWRITE BLOCK)
+
+```text
+OVERWRITE BLOCK: deploying would replace another developer's work in you@wonder.com.sfdev that is not in "bh_sf_dev":
+  - ApexClass "AccountService": changed in the org by Jane Doe on 2026-12-30 14:05:11 UTC
+```
+
+Jane deployed her own version of `AccountService` to the sandbox, but it is not merged into `bh_sf_dev` yet. Deploying your version would wipe out her work, so the kit refuses. **This block cannot be overridden.**
+
+What to do:
+
+1. Contact the person named in the message.
+2. They get their change merged into the environment branch (their PR), **or** remove it from the sandbox if they abandoned it.
+3. Run your deploy again. The kit downloads the latest environment branch every time, so their merged change is picked up and combined with yours (or you get a `MERGE CONFLICT` to fix, as above).
+
+How the check decides: for each component you are about to deploy, it looks at who changed it last in the sandbox. If it was someone else, it downloads the sandbox's copy and compares it with the environment branch and with your merged files (ignoring line endings and spaces between XML tags). Only when it matches **neither** is it treated as unmerged work.
+
+Known limits:
+
+- Components the sandbox cannot list (for example a report without its folder) are treated as new and are not checked.
+- Salesforce sometimes returns XML in a different layout or with extra default values (common for layouts and profiles). That can block even though nothing is really different. Ask your tech lead to compare the two versions. If they are the same, deploying that component from the environment branch **under your own login** clears it, because you are then the last person who changed it.
+- Two developers deploying the same component at the same second can still overwrite each other. Coordinate large deploys in busy sandboxes.
+
+### Deleting components (DELETE BLOCK)
+
+`DELETE BLOCK` means your branch deletes or renames Salesforce files. The kit does not delete components from shared sandboxes yet. Keep the files for now and remove the components through your release process, or ask your tech lead.
+
 ---
 
 # Part G — Security and governance
@@ -823,6 +882,8 @@ pwsh -File scripts/Scan-SalesforceReuse.ps1 -OutputFormat markdown -OutFile .sdl
 | Committing secrets | Only exact file paths can be staged (no `git add .`, no wildcards), and secret-looking files are always refused |
 | Skipping your approvals | The Git tools check the recorded approvals for the current branch |
 | Committing changes that were not deployed | Deploy-before-commit with a source fingerprint (`deployBeforePush`) |
+| Wiping out teammates' work in a shared sandbox | Only changed components are deployed, merged with the latest environment branch; a deploy that would overwrite someone's unmerged work is refused ([F4](#f4-shared-sandboxes-and-merge-conflicts)) |
+| Pushing or opening a PR that cannot merge | Merge-conflict check against the latest environment branch before deploy, push and PR |
 | PRs to the wrong branch | Only environment branches are valid PR targets; release environments only accept their own release branches |
 | Tokens sent to the wrong server | Host allow-list; credentials are never forwarded to another server on redirect; HTTPS only |
 | Too much Jira access | `jira.allowedProjectKeys` and `jira.updatableFields` |
@@ -865,6 +926,13 @@ More detail: [SECURITY-AND-CREDENTIALS.md](./SECURITY-AND-CREDENTIALS.md).
 | `Invalid sdlc.config.json: ...` | Run `python scripts/validate_config.py`, fix the reported rule ([rules the kit checks](./CONFIG-GUIDE.md#39-rules-the-kit-checks)), and restart the servers. |
 | `GATE BLOCK (...)` | An approval is missing, or you are on a different branch than the story's feature branch. Run `/sdlc-start`, answer the agent's gate question, and check out the story branch. Don't bypass it. |
 | `DEPLOY BLOCK (...)` | The target environment needs a deploy first. Run `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment> -Deploy -TestClasses "<story test classes>"`, then try again. Any file change after the deploy needs a new deploy. |
+| `DEPLOY BLOCK (...): "<branch>" changed the same files since the last deployment` | A teammate's change to the same files was merged into the environment branch after your deploy. Deploy again so the sandbox gets the combined version. |
+| `MERGE CONFLICT: your branch conflicts with "<branch>" ...` | A teammate changed the same lines and theirs is already merged. Merge the environment branch into yours and fix the files ([F4](#merge-conflicts-with-an-environment-branch)). |
+| `OVERWRITE BLOCK: deploying would replace another developer's work ...` | Someone deployed a change to that component that is not merged yet. Contact the person named; they merge or remove it, then deploy again. It cannot be overridden ([F4](#someone-elses-work-is-in-the-sandbox-overwrite-block)). |
+| `DELETE BLOCK: your branch deletes or renames ...` | Deleting components from shared sandboxes is not supported yet. Keep the files and remove the components through your release process ([F4](#deleting-components-delete-block)). |
+| `a merge is not finished` | Finish the merge first: fix the conflicting files, `git add` them and `git commit --no-edit`. |
+| `could not download the latest "<branch>"` | Your network or Git sign-in failed. Run `git fetch origin` once in the terminal and try again. |
+| `Git ... is too old to check for merge conflicts` | Install Git 2.38 or newer (`winget upgrade Git.Git`). |
 | Deploy rejected because of the test level | The recorded deploy ran a weaker test level than the environment needs. Deploy again; with `RunSpecifiedTests`, pass `-TestClasses`. |
 | Verify or deploy fails on Apex tests the story did not touch | Without `-TestClasses`, `RunSpecifiedTests` falls back to `RunLocalTests`, which runs every test in the org. Pass the story's test classes, and ask the org owner to fix the old failing tests. |
 | Git tools are slow (several seconds per call) | Usually antivirus or endpoint scanning of `git.exe`. Ask IT to exclude the repository folder; the kit itself is not slow. |

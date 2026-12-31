@@ -181,7 +181,8 @@ The ordered list of places code moves through. **Required**, at least one. All *
 | Setting | Allowed values | Default | Enforced? | What it does |
 |---------|----------------|---------|-----------|--------------|
 | `apiVersion` | text, for example `"67.0"` | `"67.0"` | Guidance | API version for new metadata files. |
-| `sourcePaths` | list of folders (**required**) | `["force-app/main/default"]` | Enforced | Your Salesforce source folders. `-Deploy` and the deploy fingerprint use **all** of them, so any later edit needs a new deploy. The dry run and Code Analyzer use only the **first** folder unless you pass `-SourceDir`. `Scan-SalesforceReuse.ps1` scans all of them. |
+| `sourcePaths` | list of folders (**required**) | `["force-app/main/default"]` | Enforced | Your Salesforce source folders. The deploy fingerprint uses **all** of them, so any later edit needs a new deploy. What `-Deploy` and the dry run send depends on `deployScope`. Code Analyzer uses only the **first** folder unless you pass `-SourceDir`. `Scan-SalesforceReuse.ps1` scans all of them. |
+| `deployScope` | `changedOnly` \| `all` | `changedOnly` | Enforced | What `-Deploy` and the dry run send to a sandbox. `changedOnly`: only the components your branch changes, **merged with the latest environment branch**, after checking that no one else's unmerged work in the org would be overwritten. Use it whenever several developers share a sandbox. `all`: every `sourcePaths` folder from your computer (old behaviour; can overwrite teammates' work, so the checker warns). Merge conflicts block in both cases. See [4.9](#49-turn-deploy-before-push-on-or-off). |
 | `protectedOrgAliases` | list of aliases | `["prod", "production"]` | Enforced | Org aliases the kit must **never** deploy to or validate against. An environment that uses one of these aliases is a settings error. Aliases are personal, so this only catches people who use these exact names; list the addresses in `protectedOrgUrls` too. |
 | `protectedOrgUrls` | list of org web addresses | `[]` | Enforced | Orgs the kit must **never** deploy to or validate against, **whatever alias** a developer uses for them. Put UAT and any org owned by the release team here, for example `["https://yourcompany--uat.sandbox.my.salesforce.com", "https://yourcompany.my.salesforce.com"]`. An environment that uses one of these addresses is a settings error. **Production orgs are always refused**, even when not listed (see [4.9](#49-turn-deploy-before-push-on-or-off)). |
 | `defaultApexTestLevel` | `NoTestRun` \| `RunSpecifiedTests` \| `RunLocalTests` \| `RunAllTestsInOrg` | `RunLocalTests` | Enforced | Apex test level for every environment that does not set its own `apexTestLevel`. |
@@ -261,7 +262,7 @@ Personal overrides (environment variables such as `JIRA_TIMEOUT_MS` or `GIT_PROV
 - two environments share a `name` or a `branch`;
 - `featurePullRequestTarget` does not match an environment, or matches a `releaseBranch` environment;
 - `deployBeforePush: true` or `apexTestLevel` is set on an environment without `salesforceOrgUrl` or `salesforceOrgAlias`;
-- an `apexTestLevel` or `defaultApexTestLevel` is not one of the four values;
+- an `apexTestLevel` or `defaultApexTestLevel` is not one of the four values, or `deployScope` is not `changedOnly`/`all`;
 - an environment uses an alias from `salesforce.protectedOrgAliases` or an address from `salesforce.protectedOrgUrls`;
 - a `salesforceOrgUrl` or `protectedOrgUrls` entry is not a valid `https://` address;
 - the first environment uses `releaseBranch` without `cherryPickCommitsFrom`;
@@ -269,7 +270,7 @@ Personal overrides (environment variables such as `JIRA_TIMEOUT_MS` or `GIT_PROV
 - `minimumCodeCoverage` is not a whole number 0–100, or `failOnSeverity` is not 1–5;
 - old and new setting names are mixed in one file ([6](#6-upgrading-an-old-settings-file)).
 
-It **warns** (but accepts the file) when old setting names are used.
+It **warns** (but accepts the file) when old setting names are used, or when `deployScope` is `all`.
 
 > The checker does not ask Git whether a branch exists. Create the branch on the Git host first.
 
@@ -504,10 +505,19 @@ pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch main -Deploy -TestClasses "
   - the environment has a `salesforceOrgUrl` and the login points at a different org;
   - the org is a **production org**: anything that is not a sandbox, a scratch org or a Developer Edition org. This also blocks trial orgs. It cannot be turned off. Production is deployed by your release process, never by the kit;
   - the check itself fails (for example an expired login). The kit then refuses rather than guesses.
-- The deploy record also stores the org's address. With `salesforceOrgUrl` set, the commit check compares addresses, not aliases.
-- Every folder in `salesforce.sourcePaths` is deployed **from your computer** (not only the changed files), and a **fingerprint** of those folders is recorded. Any later edit means you must deploy again. In a shared sandbox, pull the latest base branch first and agree on deploy timing, so you don't overwrite a teammate's work.
+- **Shared-sandbox safety next** (with `deployScope: "changedOnly"`, the default). Many developers deploy to the same sandbox, so before every dry-run and deploy the script (`mcp-servers/shared/deploy-plan.js`):
+  1. **Downloads the latest environment branch** (for example `bh_sf_dev`) and merges your branch into it **in memory** (nothing is changed in your folder). Uncommitted files are included.
+  2. **Blocks on a merge conflict** (`MERGE CONFLICT`) and lists the files. Fix it first: see [SETUP-GUIDE, "Merge conflicts with an environment branch"](./SETUP-GUIDE.md#merge-conflicts-with-an-environment-branch).
+  3. **Deploys only what your branch changes**, using the **merged** files. If a teammate already merged other lines of the same class into the environment branch, their lines are deployed too, so their work is never removed. Files only changed in the environment branch are not sent.
+  4. **Blocks if you would overwrite someone's unmerged work** (`OVERWRITE BLOCK`). For each component you deploy that someone else changed last in the sandbox, the org's version is compared with the environment branch and with your merged files. If it matches neither, a teammate deployed work that is not merged yet. The block lists **what** (type and name), **who** and **when**, and **cannot be overridden**: ask them to merge their change first (or remove it from the sandbox).
+  5. **Blocks deletes** (`DELETE BLOCK`). Removing components from a shared sandbox goes through your release process for now.
+  6. If your branch changes no Salesforce files, nothing is sent and the deploy is recorded as done.
+- The deploy record stores the org's address and a **fingerprint** of your source folders. With `salesforceOrgUrl` set, the commit check compares addresses, not aliases. Any later edit means you must deploy again.
+- The record also stores a fingerprint of the **merged** files. If the environment branch later changes the same files, commit, push and PR are refused until you deploy again, because the sandbox no longer has your merged version.
+- With `deployScope: "all"`, every `sourcePaths` folder is deployed **from your computer** and steps 3–5 are skipped (only the conflict check runs). Only use it for a sandbox nobody else deploys to.
 - Always pass the story's test classes with `-TestClasses`. Without them, `RunSpecifiedTests` falls back to `RunLocalTests` and runs every test in the org.
 - Push and PR also need the branch checked out with **no uncommitted changes** in `sourcePaths`, so exactly what was deployed is what gets pushed.
+- **Push and PR are also refused on a merge conflict** with the environment branch the change is headed for, for every environment (with or without a sandbox).
 - Only one deploy is remembered at a time. If feature PRs go to more than one `pullRequest` environment, deploy to `featurePullRequestTarget`, commit and push, then deploy to the next environment and open its PR.
 - Set `"deployBeforePush": false` (helper: `-Update -Name main -DeployBeforePush false`) to only validate (dry-run) for that environment.
 - The kit does not deploy after a PR is merged. Add PR validation and post-merge deploy jobs to your own CI.
@@ -519,8 +529,8 @@ All verify options:
 | `-TargetBranch <environment>` | Which environment (name or branch). Default: `branches.featurePullRequestTarget`. |
 | `-Deploy` | Real deploy to the environment's sandbox, and record it. `-TargetOrgAlias`, if given, must point at the environment's own org (any alias works when `salesforceOrgUrl` is set); `-SourceDir` is not allowed. |
 | `-TestClasses "A,B"` | Test classes for `RunSpecifiedTests`. |
-| `-TargetOrgAlias <alias>` | Dry-run against a different org (never a protected or production one). |
-| `-SourceDir <path>` | Dry-run one folder instead of the first source path. |
+| `-TargetOrgAlias <alias>` | Dry-run against a different org (never a protected or production one). The conflict check still runs; the overwrite check is skipped, because that org is not the environment's sandbox. |
+| `-SourceDir <path>` | Dry-run one folder instead of your changes (skips the shared-sandbox checks; not allowed with `-Deploy`). |
 | `-SkipDeployDryRun` | Skip the dry-run. |
 | `-SkipCodeAnalyzer` | Skip the Code Analyzer scan. |
 

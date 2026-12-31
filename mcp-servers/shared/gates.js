@@ -116,8 +116,10 @@ function assertGates(config, projectRoot, stage, { currentBranch = '' } = {}) {
 /**
  * Environments with deployBeforePush: the exact source content (fingerprint) must have been deployed
  * successfully to the environment's org from this branch (recorded by scripts/Invoke-SFVerify.ps1 -Deploy).
+ * When the record has a mergedFingerprint (the merged result of this branch and the environment branch that
+ * was deployed), it must still match: if the environment branch changed the same files since, redeploy.
  */
-function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
+function assertDeployment(config, projectRoot, { stage, branch, fingerprint, mergedFingerprint }) {
   if (!gatesEnforced(config) || !stage?.requireDeploy) return { enforced: false };
   const { rel, state } = readState(config, projectRoot);
   const d = state?.deployment;
@@ -137,6 +139,9 @@ function assertDeployment(config, projectRoot, { stage, branch, fingerprint }) {
   }
   if (d.sourceBranch !== branch) problems.push(`last deployment was from branch "${d.sourceBranch}"`);
   if (d.fingerprint !== fingerprint) problems.push('source files changed since the last deployment');
+  if (d.mergedFingerprint && mergedFingerprint !== undefined && d.mergedFingerprint !== mergedFingerprint) {
+    problems.push(`"${stage.branch}" changed the same files since the last deployment, so the org no longer has your merged version`);
+  }
   if (stage.testLevel && !testLevelSatisfies(d.testLevel, stage.testLevel)) {
     problems.push(`last deployment ran Apex tests at "${d.testLevel || '(unknown)'}" but environment "${stage.name}" requires "${stage.testLevel}" or stronger`);
   }

@@ -146,6 +146,12 @@ test('deploy-before-commit: stage org deployment must match branch and source fi
   assert.throws(() => assertDeployment(CONFIG, makeProject({ deployment }), { ...args, fingerprint: 'changed' }), /changed since/);
   assert.throws(() => assertDeployment(CONFIG, makeProject({ deployment: { ...deployment, status: 'Failed' } }), args), /Failed/);
   assert.throws(() => assertDeployment(CONFIG, makeProject({ deployment }), { ...args, branch: 'feature/OTHER' }), /from branch/);
+  const merged = { ...deployment, mergedFingerprint: 'm1' };
+  assert.equal(assertDeployment(CONFIG, makeProject({ deployment: merged }), { ...args, mergedFingerprint: 'm1' }).enforced, true);
+  assert.throws(
+    () => assertDeployment(CONFIG, makeProject({ deployment: merged }), { ...args, mergedFingerprint: 'm2' }),
+    /changed the same files since the last deployment/
+  );
   const qa = findStage(normalizePipeline(CONFIG), 'qa');
   assert.equal(assertDeployment(CONFIG, makeProject({}), { ...args, stage: qa }).enforced, false, 'no org = no deploy required');
 });

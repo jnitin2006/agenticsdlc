@@ -15,8 +15,17 @@
     The Apex test level is the environment apexTestLevel, else salesforce.defaultApexTestLevel (legacy
     configs without environments use RunSpecifiedTests when -TestClasses are given).
     -Deploy performs a REAL deployment to the environment org and, on success, records the deployed source
-    fingerprint and org URL in the workflow state file; the git MCP tools require that record before
-    commit/push for environments with deployBeforePush.
+    fingerprint, the merged fingerprint and the org URL in the workflow state file; the git MCP tools require
+    that record before commit/push for environments with deployBeforePush.
+    Shared sandboxes are protected before every deploy and dry-run (mcp-servers/shared/deploy-plan.js):
+      - your branch (including uncommitted files) is merged with the latest environment branch in memory;
+        a merge conflict blocks (MERGE CONFLICT);
+      - with salesforce.deployScope "changedOnly" (default) only the components your changes touch are
+        deployed, with their merged content, so other developers' merged work is never removed;
+      - a component someone else last changed in the org, whose org version is in neither the environment
+        branch nor your merged changes, blocks the deploy (OVERWRITE BLOCK, shows who/when/what; no override);
+      - deleting Salesforce files blocks (DELETE BLOCK).
+      deployScope "all" deploys every salesforce.sourcePaths folder and only runs the conflict check.
     Code Analyzer fails verification on findings at salesforce.codeAnalyzer.failOnSeverity or worse
     (1 = Critical ... 5 = Info; default 2). Old (version 2) config key names are accepted.
 .EXAMPLE
@@ -75,7 +84,7 @@ if ($Deploy) {
     if (-not $stage) { throw '-Deploy requires an environment (-TargetBranch).' }
     # Aliases are personal nicknames, so another alias is only accepted when the org URL proves it is the same org.
     if ($TargetOrgAlias -and -not $stageUrl -and $TargetOrgAlias -ne $stageOrg) { throw "-Deploy always uses the environment org ('$stageOrg'); do not override -TargetOrgAlias." }
-    if ($SourceDir) { throw '-Deploy deploys all salesforce.sourcePaths; -SourceDir is not allowed.' }
+    if ($SourceDir) { throw '-Deploy works out what to deploy from your changes (salesforce.deployScope); -SourceDir is not allowed.' }
     if (-not $org -and -not $stageUrl) { throw "Environment '$($stage['name'])' has no salesforceOrgUrl or salesforceOrgAlias; nothing to deploy to." }
 }
 
@@ -144,40 +153,98 @@ function Save-Deployment([hashtable]$Record) {
 }
 
 # 1. Deploy (real, -Deploy) or dry-run validation
+# Shared sandboxes (salesforce.deployScope "changedOnly", the default): the branch is merged with the latest
+# environment branch in memory; a merge conflict blocks. Only the components your changes touch are deployed,
+# with their MERGED content, from a temporary project. Components someone else changed in the org whose org
+# version is not in the environment branch block the deploy (their unmerged work would be lost); no override.
+$plan = $null
+$deployPlanJs = Join-Path $repoRoot 'mcp-servers/shared/deploy-plan.js'
+if ($stage -and -not $SourceDir -and ($org -or $stageUrl) -and ($Deploy -or -not $SkipDeployDryRun)) {
+    $planArgs = @($deployPlanJs, 'prepare', '--config', $configPath, '--target-branch', [string]$stage['branch'])
+    # The overwrite check only makes sense against the environment's own org (not a -TargetOrgAlias dry-run).
+    if ($Deploy -or -not $TargetOrgAlias) { $planArgs += @('--org', $org) }
+    Write-Host "Checking for merge conflicts with '$($stage['branch'])' and for other developers' changes in the org ..." -ForegroundColor Cyan
+    $planJson = & node @planArgs
+    $plan = ($planJson | Out-String | ConvertFrom-Json -AsHashtable)
+    if (-not $plan['ok']) {
+        if ($plan['projectDir']) { & node $deployPlanJs cleanup --dir $plan['projectDir'] | Out-Null }
+        throw (@($plan['problems']) -join "`n")
+    }
+    if ($plan['scope'] -eq 'changedOnly') {
+        $count = @($plan['components']).Count
+        Write-Host "No merge conflicts with '$($stage['branch'])'. Components to deploy (merged with '$($stage['branch'])'): $count" -ForegroundColor Green
+        foreach ($c in @($plan['components'])) { Write-Host "  - $($c['type']): $($c['fullName'])" }
+        if (@($plan['notInOrg']).Count -gt 0) { Write-Host "  (new in the org: $(@($plan['notInOrg']).Count))" }
+    } else {
+        Write-Host "No merge conflicts with '$($stage['branch'])'. salesforce.deployScope is 'all': every salesforce.sourcePaths folder is deployed and other developers' changes are NOT checked." -ForegroundColor Yellow
+    }
+}
+$changedOnly = $plan -and $plan['scope'] -eq 'changedOnly'
+
+function Invoke-ManifestDeploy([string[]]$ExtraArgs) {
+    # Runs from the temporary project so the manifest resolves against the merged files.
+    $deployArgs = @('project', 'deploy', 'start', '--manifest', 'package.xml', '--target-org', $org, '--test-level', $testLevel) + $ExtraArgs
+    if ($testLevel -eq 'RunSpecifiedTests' -and $TestClasses.Count -gt 0) { $deployArgs += @('--tests') + $TestClasses }
+    Write-Host "`n[1/2] Running in $($plan['projectDir']): sf $($deployArgs -join ' ')" -ForegroundColor Cyan
+    Push-Location $plan['projectDir']
+    try { & sf @deployArgs | Out-Host; return ($LASTEXITCODE -eq 0) } finally { Pop-Location }
+}
+
+try {
 if ($Deploy) {
-    $existing = @($sourcePaths | Where-Object { Test-Path (Join-Path $repoRoot $_) })
-    if ($existing.Count -eq 0) { throw "No source directories found: $($sourcePaths -join ', ')" }
     $branch = (& git -C $repoRoot rev-parse --abbrev-ref HEAD).Trim()
     $before = Get-SourceFingerprint
-
-    $deployArgs = @('project', 'deploy', 'start', '--target-org', $org, '--test-level', $testLevel, '--wait', '60')
-    foreach ($p in $existing) { $deployArgs += @('--source-dir', $p) }
-    if ($testLevel -eq 'RunSpecifiedTests' -and $TestClasses.Count -gt 0) { $deployArgs += @('--tests') + $TestClasses }
-    Write-Host "`n[1/2] DEPLOYING: sf $($deployArgs -join ' ')" -ForegroundColor Cyan
-    & sf @deployArgs
-    $ok = ($LASTEXITCODE -eq 0)
+    if ($changedOnly) {
+        if (@($plan['components']).Count -eq 0) {
+            Write-Host "`n[1/2] Nothing to deploy: your branch has no Salesforce changes compared with '$($stage['branch'])'." -ForegroundColor Yellow
+            $ok = $true
+        } else {
+            $ok = Invoke-ManifestDeploy @('--wait', '60')
+        }
+    } else {
+        $existing = @($sourcePaths | Where-Object { Test-Path (Join-Path $repoRoot $_) })
+        if ($existing.Count -eq 0) { throw "No source directories found: $($sourcePaths -join ', ')" }
+        $deployArgs = @('project', 'deploy', 'start', '--target-org', $org, '--test-level', $testLevel, '--wait', '60')
+        foreach ($p in $existing) { $deployArgs += @('--source-dir', $p) }
+        if ($testLevel -eq 'RunSpecifiedTests' -and $TestClasses.Count -gt 0) { $deployArgs += @('--tests') + $TestClasses }
+        Write-Host "`n[1/2] DEPLOYING: sf $($deployArgs -join ' ')" -ForegroundColor Cyan
+        & sf @deployArgs
+        $ok = ($LASTEXITCODE -eq 0)
+    }
+    $exitCode = $LASTEXITCODE
     $after = Get-SourceFingerprint
     if ($ok -and $after.fingerprint -ne $before.fingerprint) {
         throw 'Source files changed during deployment; re-run the deployment.'
     }
     Save-Deployment ([ordered]@{
-        stage        = $stage['name']
-        stageBranch  = $stage['branch']
-        orgAlias     = if ($guard['alias']) { [string]$guard['alias'] } else { $org }
-        orgUrl       = [string]$guard['url']
-        orgId        = [string]$guard['orgId']
-        sourceBranch = $branch
-        status       = if ($ok) { 'Succeeded' } else { 'Failed' }
-        fingerprint  = $before.fingerprint
-        fileCount    = $before.fileCount
-        testLevel    = $testLevel
-        deployedAt   = (Get-Date).ToUniversalTime().ToString('o')
+        stage             = $stage['name']
+        stageBranch       = $stage['branch']
+        orgAlias          = if ($guard['alias']) { [string]$guard['alias'] } else { $org }
+        orgUrl            = [string]$guard['url']
+        orgId             = [string]$guard['orgId']
+        sourceBranch      = $branch
+        status            = if ($ok) { 'Succeeded' } else { 'Failed' }
+        fingerprint       = $before.fingerprint
+        fileCount         = $before.fileCount
+        deployScope       = [string]$plan['scope']
+        targetBranch      = [string]$plan['targetBranch']
+        targetCommit      = [string]$plan['targetCommit']
+        mergedFingerprint = [string]$plan['mergedFingerprint']
+        components        = @($plan['components'] | ForEach-Object { "$($_['type']):$($_['fullName'])" })
+        testLevel         = $testLevel
+        deployedAt        = (Get-Date).ToUniversalTime().ToString('o')
     })
-    if (-not $ok) { throw "Salesforce deployment to '$org' failed (exit code $LASTEXITCODE). Fix and redeploy before commit/push." }
+    if (-not $ok) { throw "Salesforce deployment to '$org' failed (exit code $exitCode). Fix and redeploy before commit/push." }
 } elseif (-not $org -and -not $stageUrl) {
     Write-Host "[1/2] [SKIPPED] No org for $stageLabel - dry-run deploy and Apex tests skipped; static checks only." -ForegroundColor Yellow
 } elseif (-not $SkipDeployDryRun) {
-    if (Test-Path (Join-Path $repoRoot $src)) {
+    if ($changedOnly) {
+        if (@($plan['components']).Count -eq 0) {
+            Write-Host "[1/2] [SKIPPED] Nothing to validate: your branch has no Salesforce changes compared with '$($stage['branch'])'." -ForegroundColor Yellow
+        } elseif (-not (Invoke-ManifestDeploy @('--dry-run', '--wait', '30'))) {
+            throw "Salesforce dry-run deploy failed (exit code $LASTEXITCODE)."
+        }
+    } elseif (Test-Path (Join-Path $repoRoot $src)) {
         $deployArgs = @(
             'project', 'deploy', 'start',
             '--source-dir', $src,
@@ -197,6 +264,9 @@ if ($Deploy) {
     } else {
         Write-Host "[1/2] [SKIPPED] Source directory not found: $src" -ForegroundColor Yellow
     }
+}
+} finally {
+    if ($plan -and $plan['projectDir']) { & node $deployPlanJs cleanup --dir $plan['projectDir'] | Out-Null }
 }
 
 # 2. Salesforce Code Analyzer (skipped with a note when the plugin is not installed)

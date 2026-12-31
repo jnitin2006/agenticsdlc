@@ -280,6 +280,15 @@
           ],
           "default": "RunLocalTests"
         },
+        "deployScope": {
+          "type": "string",
+          "description": "What -Deploy and the dry run send to a shared sandbox. changedOnly (default, recommended when several developers share an org) = only the components your branch changes, merged with the latest environment branch, after checking that no one else's unmerged work in the org would be overwritten. all = every salesforce.sourcePaths folder from your working copy (old behaviour; overwrites other developers' work in shared orgs). Merge conflicts with the environment branch block in both cases.",
+          "enum": [
+            "changedOnly",
+            "all"
+          ],
+          "default": "changedOnly"
+        },
         "minimumCodeCoverage": {
           "type": "integer",
           "minimum": 0,
