@@ -33,3 +33,6 @@ Always check installed managed packages, org licenses, and domain data models **
 ## 6. Marketing Cloud / Messaging Testing
 - Always verify **consent/subscription preferences, suppression lists, seed-list testing, and personalization fallback tokens** before sending any test or production message!
 - Restrict send permissions strictly to approved sandbox/test lists during development.
+
+## 7. Related Skills
+- `sf-org-reuse-discovery`, `sf-service-cloud-omnichannel`, `sf-omnistudio-and-industries`, `sf-mobile-and-offline-development`, `sf-docs-objects-and-fields`.

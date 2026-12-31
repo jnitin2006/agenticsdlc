@@ -22,3 +22,6 @@ description: Use when configuring Salesforce observability, structured logging, 
 
 ## 4. Retention & Hygiene
 - Establish automated log purging/archival (scheduled Batch Apex or Retention Policy) so custom log objects never quietly exhaust org data storage!
+
+## 5. Related Skills
+- `sf-apex-debugging-and-logs`, `sf-integration-development`, `sf-agentforce-lifecycle-and-testing`, `sf-secrets-and-env-hygiene`.

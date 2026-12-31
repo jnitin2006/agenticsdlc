@@ -32,3 +32,7 @@ Experience Cloud sites are **internet-facing** — security errors here carry ex
 - [ ] Zero IDOR / record enumeration via Apex parameters
 - [ ] Guest Sharing Rules narrowly filtered
 - [ ] No internal-only Custom Labels, field values, or stack traces leaked externally
+
+## 6. Related Skills
+- `sf-access-management`, `sf-role-hierarchy-and-sharing-ops`, `sf-cms-and-content-delivery`, `sf-slds2-and-design-systems`, `sf-secure-coding-lwc-ui`.
+- `sf-ui-bundles-and-custom-apps`.

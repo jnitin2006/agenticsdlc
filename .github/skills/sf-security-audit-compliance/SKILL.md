@@ -36,3 +36,6 @@ Read `salesforce.codeAnalyzer.failOnSeverity` from `sdlc.config.json` (default `
 ## 4. Audit Report Format
 For each finding include: `Severity | File:Line | Rule/Category | Risk | Exact Fix`.
 Never mark a skipped check as "Passed" — explicitly mark it **"SKIPPED (reason)"**.
+
+## 5. Related Skills
+- `sf-secure-coding-lwc-ui` (LWC security review checklist), `sf-code-analyzer-and-apexguru`, `sf-secure-coding-apex`, `sf-secrets-and-env-hygiene`.

@@ -38,3 +38,16 @@ Use **Custom Permissions** (assigned via Permission Sets) for:
 - [ ] No over-broad `View All` / `Modify All` / `Modify All Data` grants
 - [ ] Tested with `System.runAs` for BOTH authorized persona AND unauthorized persona
 - [ ] Documented which personas/PSGs receive the new Permission Set
+
+## 6. Permission Set XML Rules That Commonly Break Deploys
+- `<label>` must be 80 characters or fewer and `<description>` 255 or fewer.
+- Leave `<fullName>` out (the file name is the API name), or make it exactly equal to the file name.
+- **Never** add `<fieldPermissions>` for required fields (including Master-Detail fields on the child). Formula fields can only be readable.
+- Only grant fields that exist. Confirm each one in the repo or org first; never invent a field by copying a pattern.
+- Tab names: custom object tabs keep `__c` (`Invoice__c`); standard tabs use `standard-Account`.
+- `<recordTypeVisibilities>` on a permission set takes only `<recordType>` and `<visible>` (`<default>` is for profiles).
+- Leave `<license>` out unless the story asks for it; it cannot be changed later.
+- Do not add extra user permissions just to fix a dependency error. Raise it with the developer for security review.
+
+## 7. Related Skills
+- `sf-role-hierarchy-and-sharing-ops`, `sf-metadata-deploy-retrieve`, `sf-secure-coding-apex`, `sf-docs-objects-and-fields`.

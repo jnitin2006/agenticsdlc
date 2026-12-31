@@ -41,3 +41,6 @@ Keep frameworks lightweight — build only what the org needs:
 - [ ] Permission Set grants least privilege for new objects/fields/Apex/Flows
 - [ ] Reusable base utilities documented in catalog/README
 - [ ] Dry-run deploy and Apex unit tests pass with coverage ≥ `minimumCodeCoverage`
+
+## 6. Related Skills
+- `sf-brownfield-implementation`, `sf-org-reuse-discovery`, `sf-access-management`, `sf-devops-cicd-and-conflicts`, `sf-architecture-diagrams-mermaid`.

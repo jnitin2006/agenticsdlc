@@ -26,3 +26,25 @@ Use custom Apex ONLY for complex aggregations, multi-object atomic transactions,
 - After **imperative Apex DML**, call **`notifyRecordUpdateAvailable([{ recordId }])`** so sibling LDS components refresh automatically!
 - For `@wire(apexMethod)` caches, invoke **`refreshApex(this.wiredResult)`** using the stored wire *result object* (NOT destructured `{ data, error }`).
 - Avoid chaining redundant imperative reads when one reactive wire suffices.
+
+## 4. LDS Review Checklist
+Check every component for these four problems:
+1. **Hand-built forms** where `lightning-record-form` / `lightning-record-edit-form` would do (they load, save, validate and refresh on their own).
+2. **Hardcoded API names** as strings (`'Account.Name'`). Import them instead: `import NAME_FIELD from '@salesforce/schema/Account.Name'`, so renames and deletes are caught at deploy time.
+3. **Apex writes with LDS reads and no refresh.** After an imperative Apex save, call `notifyRecordUpdateAvailable([{ recordId }])`, or `refreshApex(this.wiredResult)` for `@wire(apex)` data.
+4. **Apex used where an LDS adapter exists**:
+
+| Need | Use |
+|------|-----|
+| Read a record | `getRecord` (+ `getFieldValue`) |
+| Create / update / delete | `createRecord` / `updateRecord` / `deleteRecord` |
+| Related records | `getRelatedListRecords` |
+| Picklist values | `getPicklistValues` / `getPicklistValuesByRecordType` |
+| Object metadata, record types | `getObjectInfo` / `getObjectInfos` |
+| Filtered or multi-object reads | GraphQL (`lightning/uiGraphQLApi`) |
+
+In Jest tests, assert that the refresh call runs exactly once per save.
+
+## 5. Related Skills
+- `sf-lwc-development` — component structure and base components.
+- `sf-docs-lwc-components` (wire adapters and UI API docs), `sf-docs-objects-and-fields`.

@@ -26,3 +26,15 @@ Before migrating any legacy Aura component, VF widget, or third-party embed to L
 - Guard error boundaries cleanly in `errorCallback(error, stack)` on container components.
 - Forward sanitized client errors (component name, action, error code — **zero PII/secrets!**) to an Apex/Platform Event logging endpoint only when configured, with client-side rate limiting/throttling to avoid spamming the server.
 - Never rely on `console.log` in production components.
+
+## 5. Migration Completeness Check
+Before calling a migrated component done, confirm:
+- [ ] Every public attribute, method, event and slot from the old component is mapped (see the mapping table in `sf-aura-visualforce-legacy`).
+- [ ] Every Apex call, label, static resource and navigation target still works.
+- [ ] Loading, empty, error and populated states behave as before.
+- [ ] Accessibility is the same or better (labels, keyboard, focus, screen-reader names).
+- [ ] Jest tests cover the behaviour captured before the migration.
+
+## 6. Related Skills
+- `sf-aura-visualforce-legacy` — Aura-to-LWC mapping table.
+- `sf-lwc-development`, `sf-docs-aura-components`, `sf-docs-lwc-components`.

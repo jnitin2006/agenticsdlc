@@ -30,3 +30,7 @@ Prefer **Custom Metadata Types** over Custom Settings for almost all new configu
 - Keep XML sorted/minimal so git diffs remain clean and reviewable.
 - Match `apiVersion` in all new `-meta.xml` files to `sdlc.config.json`.
 - Ensure new Quick Actions, Tabs, Apps, CMDT, and Labels are referenced in the matching **Permission Set** if access-controlled.
+
+## 5. Related Skills
+- `sf-lightning-apps-and-tabs`, `sf-custom-settings-and-cmdt`, `sf-data-model-configuration`, `sf-lwc-development`, `sf-slds2-and-design-systems`.
+- `sf-reports-dashboards-analytics`.

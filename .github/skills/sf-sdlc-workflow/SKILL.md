@@ -73,3 +73,6 @@ READ_STORY -> LIST_DOUBTS -> [GATE: OPEN_QUESTIONS?]
 - Skipping any decision gate because a story "looks small".
 - Creating a feature PR to anything other than `pipeline.featureTarget`, or a PR into a release stage from a non-release branch (the Git tools refuse both).
 - Editing code while on a pipeline stage branch or a branch listed in `git.protectedBranches`.
+
+## Related Skills
+- `sf-org-reuse-discovery`, `sf-brownfield-implementation`, `sf-greenfield-implementation`, `sf-verification-and-pr-quality`, `sf-security-audit-compliance`.

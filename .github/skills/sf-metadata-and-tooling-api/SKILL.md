@@ -43,3 +43,8 @@ sf data query --use-tooling-api --target-org <alias> --query "SELECT SubscriberP
 - Always match `<apiVersion>` across all companion `-meta.xml` files with `sdlc.config.json`.
 - For unfamiliar Metadata API types, retrieve one existing sample from the sandbox (or check `force-app/` neighbors) before authoring XML from scratch.
 - Keep XML well-formed (UTF-8, single root element, valid namespaces `http://soap.sforce.com/2006/04/metadata`).
+
+## 4. Related Skills
+- `sf-docs-apex-and-platform-apis` — official Metadata API, Tooling API and CLI references.
+- `sf-docs-objects-and-fields`, `sf-metadata-deploy-retrieve`.
+- `sf-data-model-configuration` (object, field and validation rule XML rules), `sf-access-management` (permission set XML rules).

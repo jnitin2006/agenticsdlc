@@ -26,3 +26,6 @@ Before encrypting any field, verify code/config impact:
 - Design **Data Subject Access Requests (DSAR)** workflows to locate, export, rectify, or delete/anonymize personal records across related objects (Contacts, Leads, Cases, Tasks, EmailMessages, custom logs, external synced copies!).
 - Define **Data Archive / Retention policies** (Trust Archive or scheduled archival) balancing regulatory retention laws with LDV performance & storage limits.
 - Ensure privacy/policy rules fail safely and produce auditable records of execution without copying sensitive data into plain logs.
+
+## 5. Related Skills
+- `sf-access-management`, `sf-data-model-configuration`, `sf-sandbox-management-and-post-copy`, `sf-security-audit-compliance`.

@@ -23,3 +23,6 @@ Before adding queues, channels, or routing rules in a `brownfield` org:
 ## 4. Email-to-Case & Voice
 - **Email-to-Case**: prefer **On-Demand Email-to-Case**, guard against auto-responder loops, handle large attachments & threading tokens cleanly, avoid exposing internal addresses.
 - **Service Cloud Voice / Contact Center**: verify recording/transcription consent compliance, retention policies, human-escalation queues, and agent add/remove lifecycle permissions.
+
+## 5. Related Skills
+- `sf-flow-automation`, `sf-access-management`, `sf-digital-engagement-and-itsm`, `sf-agentforce-ai-capabilities`.

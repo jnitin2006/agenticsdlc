@@ -22,6 +22,9 @@ Your job is Steps 14–15 of the SDLC flow: **Verify changes (Story, AC, org fit
    - Reuse compliance (no duplicated helper/service/field/label)
    - Trigger/Flow order-of-execution & governor limit safety
    - API version alignment & valid XML metadata companions (`-meta.xml`)
+   - Components, attributes, objects, fields, Apex APIs and SLDS classes/hooks used really exist (check with the matching `sf-docs-*` skill)
+   - For UI changes: Salesforce's ready-made base components (`lightning-*` / `lightning:*`) used instead of hand-built HTML/CSS/JS controls, unless the plan gives a reason
+   - For UI changes: SLDS version (SLDS 1 or SLDS 2) of each touched component respected, and SLDS rules from `sf-slds2-and-design-systems` (run SLDS Linter on changed folders, or mark SKIPPED with reason)
 5. Run verification (when Salesforce CLI & org alias are configured): `pwsh -File scripts/Invoke-SFVerify.ps1` (dry-run deploy check + tests + coverage ≥ `minimumCodeCoverage` + Code Analyzer).
 6. Run the security checklist from `sf-security-audit-compliance` and secret scan.
 7. Output using `templates/verification-summary.md`, explicitly noting any skipped checks (e.g., if no sandbox is connected yet).

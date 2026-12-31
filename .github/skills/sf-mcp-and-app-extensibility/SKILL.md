@@ -20,3 +20,6 @@ description: Use when building or integrating Salesforce-connected MCP servers/t
 ## 3. Delivery & Verification
 - Version schemas cleanly for backward compatibility when upgrading tools/widgets.
 - Test tool error paths (401/403/404/429/timeout/malformed input) and verify unauthorized users are denied server-side.
+
+## 4. Related Skills
+- `sf-agentforce-ai-capabilities`, `sf-lwc-development`, `sf-slds2-and-design-systems`, `sf-secrets-and-env-hygiene`, `sf-secure-coding-lwc-ui`.

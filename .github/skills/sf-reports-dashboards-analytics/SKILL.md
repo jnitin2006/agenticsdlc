@@ -30,3 +30,6 @@ description: Use when creating or configuring Salesforce Custom Report Types, Re
 - [ ] Running user / Security Predicate respects sharing rules
 - [ ] Filters are selective enough to avoid report timeouts
 - [ ] New story fields added to relevant CRTs when required by AC
+
+## 5. Related Skills
+- `sf-data-model-configuration`, `sf-access-management`, `sf-ui-and-metadata-config`.

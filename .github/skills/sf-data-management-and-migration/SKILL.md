@@ -37,3 +37,6 @@ sf data export bulk --query "SELECT Id, Name, External_Key__c FROM Account" --ou
 - Disable/bypass non-essential triggers, Flows, and Validation Rules intentionally via **Custom Permission bypasses** during huge historical loads (document exact post-load reconciliation!).
 - Preserve parent-before-child load order; avoid assigning millions of child rows to a single owner/parent (ownership/lookup skew).
 - Validate row counts, null/encoding issues (UTF-8), date/timezones (ISO-8601 UTC), and picklist API values in a dry/small batch first.
+
+## 5. Related Skills
+- `sf-data-model-configuration`, `sf-sandbox-management-and-post-copy`, `sf-data-mask-encryption-privacy`, `sf-cli-org-operations`.

@@ -23,7 +23,7 @@ All agent work in this repository follows the project constitution in [`AGENTS.m
 7. [VS Code & GitHub Copilot Components](#7-vs-code--github-copilot-components)
 8. [Automation & Validation Scripts](#8-automation--validation-scripts)
 9. [Security Guardrails](#9-security-guardrails)
-10. [Salesforce Skills Library (54 Skills)](#10-salesforce-skills-library-54-skills)
+10. [Salesforce Skills Library (59 Skills)](#10-salesforce-skills-library-59-skills)
 11. [Documentation Index](#11-documentation-index)
 
 ---
@@ -175,7 +175,7 @@ my-salesforce-project/
 │   ├── agents/                    # 6 custom agents
 │   ├── instructions/              # 5 path-scoped rules
 │   ├── prompts/                   # 11 slash commands
-│   └── skills/                    # 54 Salesforce skills
+│   └── skills/                    # 59 Salesforce skills
 ├── mcp-servers/                   # Zero-dependency Node.js MCP servers (no Docker)
 │   ├── shared/                    # stdio runtime, config loader, HTTP client, host allow-list, gates, fingerprint
 │   ├── jira-mcp/                  # 10 Jira tools
@@ -353,20 +353,21 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 
 ---
 
-## 10. Salesforce Skills Library (54 Skills)
+## 10. Salesforce Skills Library (59 Skills)
 
-All 54 skills live in `.github/skills/<skill-name>/SKILL.md` and are loaded from this project only. Grouped catalog: [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md).
+All 59 skills live in `.github/skills/<skill-name>/SKILL.md` and are loaded from this project only. Grouped catalog: [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md).
 
 | Domain | Count | Highlights |
 |--------|-------|-----------|
 | SDLC, Architecture & Strategy | 5 | Workflow state machine, greenfield, brownfield, reuse discovery, Mermaid diagrams |
 | Custom Dev, Performance & Debugging | 7 | Apex, testing, debug logs, SOQL/SOSL LDV, LWC, legacy Aura/VF, mobile/offline |
-| Frontend, SLDS 2, a11y & CMS | 6 | SLDS 2, WCAG 2.1 AA / RTL, LDS/GraphQL, TypeScript LWC, CMS, UI bundles |
+| Frontend, SLDS 2, a11y & CMS | 6 | SLDS 1 and SLDS 2 styling hooks, SLDS Linter, WCAG 2.1 AA / RTL, LDS/GraphQL, TypeScript LWC, CMS, UI bundles |
 | Declarative Config, Data & Analytics | 7 | Data model, Flows, FlexiPages/metadata, CMDT/Custom Settings, Apps/Tabs, Reports/CRM Analytics, Experience Cloud |
 | Integrations, Eventing & Extensibility | 4 | REST/SOAP, Platform Events/CDC, Connected Apps/External Credentials, MCP & Lightning Types |
 | Security, Secure Coding, Privacy & Access | 7 | Apex & UI secure coding, access management, sharing ops, encryption/privacy, security audit gate, secrets hygiene |
 | DX, Metadata, DevOps, Packaging & Observability | 11 | `sf` CLI, deploy/retrieve, Tooling/Metadata API, scratch orgs, data, sandboxes, Code Analyzer, CI/CD, 2GP, observability, verification/PR quality |
 | Agentforce, Data 360, OmniStudio, Service & Verticals | 7 | Agentforce, Data 360, OmniStudio, Service Cloud, Digital Engagement/ITSM, industry clouds |
+| Salesforce Documentation Lookup | 5 | Where to check official docs for LWC, Aura/Visualforce, standard objects and fields, Apex and platform APIs, SLDS |
 
 ---
 
@@ -375,5 +376,5 @@ All 54 skills live in `.github/skills/<skill-name>/SKILL.md` and are loaded from
 - [`docs/SETUP-GUIDE.md`](./docs/SETUP-GUIDE.md) — **Complete A–Z setup and configuration guide** (start here)
 - [`docs/WORKFLOW-GUIDE.md`](./docs/WORKFLOW-GUIDE.md) — Day-to-day developer playbook
 - [`docs/SECURITY-AND-CREDENTIALS.md`](./docs/SECURITY-AND-CREDENTIALS.md) — SSO, secret hygiene and security architecture
-- [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md) — Grouped catalog of all 54 skills
+- [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md) — Grouped catalog of all 59 skills
 - [`AGENTS.md`](./AGENTS.md) — Project constitution

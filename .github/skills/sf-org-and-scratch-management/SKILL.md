@@ -46,3 +46,6 @@ sf org open --target-org <alias>
 - Track trial/scratch org expiration dates before starting multi-day stories.
 - Store auth only via `sf org login web` — never commit auth URLs or `.sfdx/` / `.sf/`.
 - Clean up stale scratch orgs promptly to stay within Dev Hub active-scratch-org limits.
+
+## 5. Related Skills
+- `sf-cli-org-operations`, `sf-sandbox-management-and-post-copy`, `sf-greenfield-implementation`, `sf-packaging-2gp-and-post-install`.

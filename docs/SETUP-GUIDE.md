@@ -105,7 +105,7 @@ The kit has three layers:
 | Layer | What it is | Where it lives |
 |-------|------------|----------------|
 | **Rules** | The constitution, global instructions, file-type rules | [`AGENTS.md`](../AGENTS.md), [`.github/copilot-instructions.md`](../.github/copilot-instructions.md), [`.github/instructions/`](../.github/instructions/) |
-| **Brains** | 6 agents, 11 slash commands, 54 Salesforce skills, 5 output templates | [`.github/agents/`](../.github/agents/), [`.github/prompts/`](../.github/prompts/), [`.github/skills/`](../.github/skills/), [`templates/`](../templates/) |
+| **Brains** | 6 agents, 11 slash commands, 59 Salesforce skills, 5 output templates | [`.github/agents/`](../.github/agents/), [`.github/prompts/`](../.github/prompts/), [`.github/skills/`](../.github/skills/), [`templates/`](../templates/) |
 | **Hands** | Two MCP servers (Jira with 10 tools, Git with 15 tools) and 5 scripts | [`mcp-servers/`](../mcp-servers/), [`scripts/`](../scripts/) |
 
 Everything is driven by one settings file: [`sdlc.config.json`](../sdlc.config.json).

@@ -19,3 +19,6 @@ description: Use when configuring Digital Engagement messaging channels (Web/In-
 - **Agentic / Runtime Access**: separate **Employee Agent**, **Fulfiller Agent**, and **Admin/CMDB** Permission Sets cleanly (least privilege!).
 - **Collaboration (Slack / Microsoft Teams Swarming)**: configure secure OAuth/workspace integration with explicit channel scoping, incident creation/update audit trails, and zero sensitive PII broadcast to broad channels.
 - In `brownfield` ITSM migrations, validate coexistence rules with existing ticketing tools before cutover.
+
+## 3. Related Skills
+- `sf-service-cloud-omnichannel`, `sf-experience-cloud-config`, `sf-agentforce-ai-capabilities`, `sf-access-management`.

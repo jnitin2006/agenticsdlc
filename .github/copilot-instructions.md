@@ -52,5 +52,9 @@ When executing a JIRA story, strictly follow this state machine and **STOP at ev
 ## 4. Progressive Skill Loading
 Load the relevant `.github/skills/<skill-name>/SKILL.md` skills for the task (reuse discovery, brownfield/greenfield, Apex, LWC, Flow, data model, integration, secure coding, access management, testing, verification).
 
+Skill types:
+- **`sf-*` skills** hold this kit's Salesforce rules and patterns. Each ends with a "Related Skills" list; open those only when you need more detail.
+- **`sf-docs-*` skills** tell you where to check official Salesforce documentation (LWC, Aura/Visualforce, objects and fields, Apex and platform APIs, SLDS). Use them before using any API you have not confirmed, and never invent one.
+
 ## 5. Communicate in Plain Language
 Follow constitution principle 10 in every message to a person: chat, gate questions, plans, summaries, Jira comments and PR descriptions. Keep it plain, crisp, short and complete. Use simple, everyday words and short sentences, with no filler or repetition. Say what happened and what you need from the developer first. Explain technical terms the first time you use them. Keep exact names such as files, branches and commands unchanged. Never leave out results, risks, failed or skipped checks, open questions, or decisions the developer must make.

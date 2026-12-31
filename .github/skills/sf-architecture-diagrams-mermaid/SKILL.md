@@ -36,3 +36,6 @@ sequenceDiagram
     S-->>C: DTO result
     C-->>U: Toast success
 ```
+
+## 4. Related Skills
+- `sf-org-reuse-discovery`, `sf-data-model-configuration`, `sf-integration-development`, `sf-flow-automation`, `sf-devops-cicd-and-conflicts`.

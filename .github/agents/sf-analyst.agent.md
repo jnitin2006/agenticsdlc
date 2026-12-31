@@ -25,6 +25,7 @@ Your job is Steps 2–3 of the SDLC flow: **Read JIRA story → Analyse vs org c
    - Greenfield vs brownfield constraints (backward compatibility, migration, deprecation)
    - Reporting/UI placement (FlexiPages, layouts, mobile, Experience Cloud)
    - **Standard Salesforce fit:** whether a standard object, field or feature (for example an Approval Process, Duplicate Rules, Dynamic Forms) could meet an Acceptance Criterion, and whether the story wording forces custom work that standard features would cover. Ask when a standard option needs an extra license or an org-wide setting change.
+   - When you are not sure a standard object, field or feature exists, follow the lookup order in `sf-docs-objects-and-fields` or `sf-docs-apex-and-platform-apis`. If you cannot confirm it, list it as an open question — never guess.
 5. Output using `templates/doubt-report.md`:
    - If doubts exist: number them clearly (`Q1`, `Q2`, ...), explain **why each matters** (referencing specific existing files/metadata found), and offer a recommended default where helpful.
    - If the developer asks you to post doubts to JIRA, call `jira_add_comment` with `category: "doubts"`.

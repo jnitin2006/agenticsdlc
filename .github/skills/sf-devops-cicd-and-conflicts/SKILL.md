@@ -28,3 +28,6 @@ Always verify **zero leftover conflict markers** (`<<<<<<<`, `=======`, `>>>>>>>
   2. **Environment/data drift** (missing CMDT, license, stale sandbox) → document & fix environment setup.
   3. **Flaky test** (timing/order/date assumption, `SeeAllData=true`) → stabilize root cause or open follow-up JIRA bug.
   4. **Pre-existing failure on target branch** → flag explicitly with evidence (never hide by disabling tests!).
+
+## 4. Related Skills
+- `sf-metadata-deploy-retrieve`, `sf-apex-testing`, `sf-code-analyzer-and-apexguru`, `sf-sdlc-workflow`, `sf-packaging-2gp-and-post-install`.

@@ -21,3 +21,6 @@ description: Use when building modern Salesforce Experience UI Bundles (React/SP
 - Support RTL layouts and locale-aware number/date/currency formatting (`Intl.*`).
 - Test bundling, static asset hashing, and **2GP / sandbox deployment** cleanly before PR.
 - Keep bundle size lean (code-split routes, lazy-load heavy dependencies).
+
+## 4. Related Skills
+- `sf-slds2-and-design-systems`, `sf-secure-coding-lwc-ui`, `sf-lwc-accessibility-and-rtl`, `sf-integration-development`.

@@ -29,3 +29,6 @@ description: Use when configuring Connected Apps, External Client Apps, OAuth 2.
 - Implement `query`, `search`, `sync`, and CRUD methods bulk-safely using Named Credentials.
 - Validate filter translation strictly (prevent injection into external OData/REST queries!).
 - Set explicit timeouts and surface friendly error messages when external endpoints are degraded.
+
+## 5. Related Skills
+- `sf-integration-development`, `sf-access-management`, `sf-secrets-and-env-hygiene`, `sf-secure-coding-apex`.

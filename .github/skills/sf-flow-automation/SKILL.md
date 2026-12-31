@@ -39,3 +39,7 @@ description: Use when building, modifying, reviewing, or debugging Salesforce Fl
 - [ ] Checked coexistence with existing Triggers/Flows/Workflows/Process Builders
 - [ ] Zero hardcoded IDs or URLs
 - [ ] Activated version aligned with git XML metadata & API version
+
+## 7. Related Skills
+- `sf-docs-apex-and-platform-apis` (Metadata API `Flow` type reference), `sf-apex-development` (invocable Apex), `sf-access-management` (Flow access via Permission Sets).
+- Build Flow XML by reusing existing Flows in the repo (or one retrieved from the sandbox) as patterns; never invent Flow element names.

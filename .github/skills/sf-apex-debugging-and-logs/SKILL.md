@@ -17,7 +17,7 @@ sf apex list log --target-org <alias>
 sf apex get log --log-id <07L...> --target-org <alias> --output-dir .sdlc/logs
 
 # Execute quick read-only diagnostic anonymous Apex (NEVER DML on prod!)
-sf apex run --file scripts/apex/diagnose.apex --target-org <alias>
+sf apex run --file .sdlc/logs/diagnose.apex --target-org <alias>   # local, git-ignored file
 ```
 Store downloaded logs under `.sdlc/logs/` (git-ignored!) so debug dumps containing record IDs or payloads are never committed.
 
@@ -36,3 +36,6 @@ Store downloaded logs under `.sdlc/logs/` (git-ignored!) so debug dumps containi
 
 ## 4. Cleanup
 Delete temporary developer `TraceFlag` records in shared sandboxes once debugging finishes to avoid log storage noise and overhead.
+
+## 5. Related Skills
+- `sf-apex-development`, `sf-soql-sosl-performance`, `sf-platform-tracing-and-observability`, `sf-cli-org-operations`, `sf-docs-apex-and-platform-apis`.

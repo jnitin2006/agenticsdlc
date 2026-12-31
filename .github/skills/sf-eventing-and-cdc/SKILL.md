@@ -27,3 +27,6 @@ description: Use when configuring Salesforce Platform Events, Change Data Captur
 - External subscribers (Pub/Sub API / CometD) must store **Replay IDs** persistently (`-1` latest, `-2` earliest retained within 72h).
 - Grant read/publish access via dedicated **Integration Permission Sets** (never over-privileged admin profiles!).
 - Always test event triggers inside `Test.startTest(); EventBus.publish(...); Test.stopTest();` (or `Test.getEventBus().deliver()`).
+
+## 5. Related Skills
+- `sf-integration-development`, `sf-apex-development`, `sf-flow-automation`, `sf-platform-tracing-and-observability`.

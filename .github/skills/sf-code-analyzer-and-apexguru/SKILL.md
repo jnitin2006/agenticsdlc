@@ -43,3 +43,6 @@ When reviewing ApexGuru or high-severity performance findings:
 
 ## 4. Verification Rule
 Report exact rule name, severity, file, and line number. Clearly mark Code Analyzer as **SKIPPED (not installed)** if the CLI plugin isn't present — never claim it passed without running it!
+
+## 5. Related Skills
+- `sf-security-audit-compliance`, `sf-soql-sosl-performance`, `sf-apex-development`, `sf-slds2-and-design-systems`, `sf-devops-cicd-and-conflicts`.

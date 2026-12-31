@@ -26,3 +26,6 @@ Before every commit and PR:
 1. **Revoke & rotate the credential immediately** in Jira / Git / Salesforce (do NOT merely delete it in a follow-up commit!).
 2. Notify security/team lead if pushed to a shared remote.
 3. Scrub from git history only with explicit team coordination (`git filter-repo`).
+
+## 4. Related Skills
+- `sf-security-audit-compliance`, `sf-connected-apps-and-external-auth`, `sf-cli-org-operations`.

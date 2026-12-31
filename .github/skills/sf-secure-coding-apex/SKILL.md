@@ -33,3 +33,6 @@ description: Use when writing, reviewing, or hardening Apex code for OWASP and S
 ## 5. Secrets & Hardcoded Identifiers
 - Zero API keys, passwords, bearer tokens, private keys, or webhook secrets in Apex, Custom Labels, or non-protected Custom Settings. Use **Named Credentials + External Credentials**.
 - Zero hardcoded Salesforce Record IDs (15/18-char strings) — query by `DeveloperName` / `External ID` / Custom Metadata.
+
+## 6. Related Skills
+- `sf-apex-development`, `sf-secure-coding-lwc-ui`, `sf-access-management`, `sf-security-audit-compliance`, `sf-soql-sosl-performance`.

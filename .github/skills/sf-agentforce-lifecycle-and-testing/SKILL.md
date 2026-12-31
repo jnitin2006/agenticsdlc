@@ -31,3 +31,6 @@ description: Use when architecting, authoring, testing, evaluating, upgrading le
   - Access-control checks (verify unauthorized users cannot fetch restricted records via the agent!)
 - Run offline batch evaluations before releasing instruction/action changes and compare regressions against baseline metrics (intent accuracy, action selection, grounding, safety).
 - Enable **Agentforce tracing/session observability** (`sf-platform-tracing-and-observability`) to monitor latency, escalations, and failed tool invocations without logging secrets/PII.
+
+## 5. Related Skills
+- `sf-agentforce-ai-capabilities`, `sf-platform-tracing-and-observability`, `sf-apex-testing`, `sf-access-management`.

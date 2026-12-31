@@ -42,3 +42,6 @@ sf code-analyzer run --target force-app/main/default --view detail
 - Use `--json` when scripting so outputs are parsed reliably.
 - Remember `sf` CLI is preferred over deprecated `sfdx` commands.
 - Use `scripts/Invoke-SFVerify.ps1` to run the project's standardized verify sequence.
+
+## 4. Related Skills
+- `sf-metadata-deploy-retrieve`, `sf-org-and-scratch-management`, `sf-apex-testing`, `sf-code-analyzer-and-apexguru`, `sf-secrets-and-env-hygiene`.

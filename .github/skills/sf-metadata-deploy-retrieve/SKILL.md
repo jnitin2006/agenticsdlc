@@ -40,3 +40,19 @@ sf project deploy cancel --job-id <0Af...> --target-org <alias>
 - Prefer **two-phase deprecation** in `brownfield` orgs (Phase 1: remove code references & deactivate; Phase 2: delete metadata in a subsequent release).
 - Use `--ignore-conflicts` **only** when the developer explicitly confirms local source wins.
 - Keep `sf project deploy report --job-id <id>` output handy for JIRA logs.
+
+## 5. Deploy Order for New Metadata
+When a story adds several dependent items, deploy them in dependency order (or together in one deploy) so references resolve:
+1. Custom Objects, then their Fields (Master-Detail parents before children; Roll-Up Summary after the Master-Detail field).
+2. Global Value Sets, Custom Metadata Types and records, Custom Labels.
+3. Apex classes, then triggers.
+4. Flows, LWC and Aura, Lightning pages and layouts.
+5. Permission Sets and Permission Set Groups last, because they reference everything above.
+
+## 6. Validate, Then Quick Deploy
+- Validate first (`--dry-run`); a successful validation returns a job ID.
+- If the org allows it, `sf project deploy quick --job-id <id>` deploys the validated package without re-running tests (valid for about 10 days and only while nothing changes in between).
+- In this kit, the agent always deploys through `scripts/Invoke-SFVerify.ps1`, which records the deployed source for the commit check. Never deploy to an alias in `salesforce.protectedOrgAliases`.
+
+## 7. Related Skills
+- `sf-cli-org-operations`, `sf-devops-cicd-and-conflicts`, `sf-docs-apex-and-platform-apis` (Metadata API and CLI reference).

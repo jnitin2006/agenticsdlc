@@ -21,3 +21,6 @@ description: Use when building mobile-first Salesforce apps/LWCs, integrating na
 ## 3. Mobile UX Hygiene
 - Keep touch targets ≥ **44×44 px**, limit dense multi-column tables (use stacked cards/compact lists on narrow viewports).
 - Test across small screens, slow 3G latency, and airplane mode (disconnected states).
+
+## 4. Related Skills
+- `sf-lwc-development`, `sf-lwc-lds-and-graphql`, `sf-slds2-and-design-systems`, `sf-docs-lwc-components`.
