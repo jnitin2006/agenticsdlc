@@ -8,6 +8,7 @@
   - **Git PR/MR API:** Use a **per-user SSO-authorized Personal Access Token (PAT)** (for GitHub Enterprise SAML SSO, click **Configure SSO → Authorize** on the token!). Leave `GIT_TOKEN` empty if IT forbids PATs — local Git still works and `git-mcp` returns a link that opens the PR page with the title and description filled in, plus the full text to paste.
   - **Jira Cloud / Server / DC:** Sign in via SSO in the browser, then generate a **per-user API Token (Cloud)** or **Personal Access Token (Server/DC)** — or pass an **OAuth Bearer token** with `jira.authType: "bearer"`.
   - **HTML SSO Redirect Detection:** Both MCP servers detect `text/html` SSO login redirects and `X-GitHub-SSO` headers and surface clear remediation instructions instead of cryptic parse errors.
+- **Where to set the Jira and Git addresses and tokens with SSO:** see the step-by-step guide in [Setup Guide C0](./SETUP-GUIDE.md#c0-company-single-sign-on-sso-step-by-step).
 - `.vscode/mcp.json` uses VS Code's `promptString` (`password: true`), which stores tokens securely in the user's **OS credential store** (Windows Credential Manager / macOS Keychain / Linux Secret Service).
 - **Zero tokens, passwords, or URLs with embedded credentials** are ever stored in git-tracked files, `sdlc.config.json`, or `.vscode/mcp.json`.
 
@@ -40,7 +41,7 @@
 - **Audit log:** every tool call (name, redacted/truncated arguments, outcome) is appended to `.sdlc/logs/audit.jsonl` (override with `SDLC_AUDIT_LOG` to a central location).
 - **`.env` is only read from the project root**, never from parent folders.
 - **Tests & CI:** `node --test tests/*.test.js` (zero dependencies) plus syntax and config validation run in `.github/workflows/ci.yml`. `.github/CODEOWNERS` protects the config, MCP servers, scripts and agent files — replace the owner in it (`@jnitin2006`) with your team and enable "Require review from Code Owners".
-- **Agent-guided vs code-enforced:** sharing, CRUD/FLS, Permission-Set-first and naming rules are enforced by agent instructions, skills and the security reviewer, not by MCP code. Branch routing, approval gates and deploy-before-commit (`pipeline` stages) are code-enforced by the Git MCP server; see [Setup Guide G2](./SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
+- **Agent-guided vs code-enforced:** sharing, CRUD/FLS, Permission-Set-first and naming rules are enforced by agent instructions, skills and the security reviewer, not by MCP code. Branch routing, approval gates and deploy-before-commit (`environments`) are code-enforced by the Git MCP server; see [Setup Guide G2](./SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
 - **Known limits:** the state file is writable by the agent (gates are defense in depth, not the final authority); there is no central audit shipping (point `SDLC_AUDIT_LOG` at a collected location); and tokens are still user-scoped PATs unless your org provides short-lived credentials or a GitHub App.
 
 ### Salesforce CLI Safety (`scripts/Invoke-SFVerify.ps1`)

@@ -180,10 +180,10 @@ The ordered list of places code moves through. **Required**, at least one. All *
 | Setting | Allowed values | Default | Enforced? | What it does |
 |---------|----------------|---------|-----------|--------------|
 | `apiVersion` | text, for example `"67.0"` | `"67.0"` | Guidance | API version for new metadata files. |
-| `sourcePaths` | list of folders (**required**) | `["force-app/main/default"]` | Enforced | Folders that are scanned, verified and deployed. A fingerprint of these folders is recorded at deploy time, so any later edit needs a new deploy. |
+| `sourcePaths` | list of folders (**required**) | `["force-app/main/default"]` | Enforced | Your Salesforce source folders. `-Deploy` and the deploy fingerprint use **all** of them, so any later edit needs a new deploy. The dry run and Code Analyzer use only the **first** folder unless you pass `-SourceDir`. `Scan-SalesforceReuse.ps1` scans all of them. |
 | `protectedOrgAliases` | list of aliases | `["prod", "production"]` | Enforced | Orgs the kit must **never** deploy to or validate against. An environment that uses one of these aliases is a settings error. |
 | `defaultApexTestLevel` | `NoTestRun` \| `RunSpecifiedTests` \| `RunLocalTests` \| `RunAllTestsInOrg` | `RunLocalTests` | Enforced | Apex test level for every environment that does not set its own `apexTestLevel`. |
-| `minimumCodeCoverage` | number 0–100 | `85` | Guidance | Apex code coverage the agent must reach before you approve changes. |
+| `minimumCodeCoverage` | whole number 0–100 | `85` | Guidance | Apex code coverage the agent must reach before you approve changes. The verify script does **not** measure it; the agent checks it from the test run (for example `sf apex run test --code-coverage --target-org <alias>`), and your CI can enforce it. |
 | `codeAnalyzer.enabled` | `true` \| `false` | `true` | Enforced (verify script) | Runs Salesforce Code Analyzer during verification when the plugin is installed (otherwise reported as SKIPPED). |
 | `codeAnalyzer.failOnSeverity` | number 1–5 | `2` | Enforced (verify script) | Verification **fails** when Code Analyzer finds an issue at this severity or worse (1 = Critical, 2 = High, 3 = Moderate, 4 = Low, 5 = Info). |
 
@@ -191,7 +191,7 @@ The ordered list of places code moves through. **Required**, at least one. All *
 
 | Setting | Allowed values | Default | Enforced? | What it does |
 |---------|----------------|---------|-----------|--------------|
-| `provider` | `auto` \| `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` \| `azure-devops` \| `generic` | `auto` | Enforced | Your Git host. `auto` works it out from the remote URL. `generic` means "no PR API": the tool gives you the PR title and description to paste yourself. Without `GIT_TOKEN` on GitHub or GitLab you also get a link that opens the PR page with the text filled in. |
+| `provider` | `auto` \| `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` \| `azure-devops` \| `generic` | `auto` | Enforced | Your Git host. `auto` works it out from the remote URL. `generic` means "no PR API": the tool gives you the PR title and description to paste yourself. Without `GIT_TOKEN` you get a link to the new-PR page: GitHub and GitLab fill in the title and description, Bitbucket Cloud and Azure DevOps fill in only the branches, and Bitbucket Server gets no link (open the PR on the website and paste the text). |
 | `commitMessageTemplate` | text, tokens `{jiraId}` `{summary}` | `{jiraId}: {summary}` | Guidance | Commit message format. The agent writes `{summary}` in plain words, for example `CRM-123: Show a rating on each account`. |
 | `prTitleTemplate` | text, tokens `{jiraId}` `{summary}` | `{jiraId}: {summary}` | Guidance | Pull Request title format. The agent writes `{summary}` in plain words and starts the PR description with a plain-English part (see `templates/pull-request.md`). |
 
@@ -207,7 +207,7 @@ More Git settings (company-hosted Git, extra protected branches, timeouts) are i
 | `projectKey` | text, for example `CRM` | `""` | Enforced | Your main Jira project. |
 | `allowedProjectKeys` | list | `[]` | Enforced | The only Jira projects the tools may read or write. Empty = just `projectKey`. If both are empty, any project is allowed (not recommended). |
 | `updatableFields` | list of field names | `["summary", "description", "labels"]` | Enforced | The only fields `jira_update_issue` may change. |
-| `acceptanceCriteriaFields` | list of field names or IDs | `["Acceptance Criteria", "customfield_10016"]` | Enforced | Where to find Acceptance Criteria, checked in order. If all are empty, the "Acceptance Criteria" section of the description is used. Add your own field ID, for example `customfield_12345`. |
+| `acceptanceCriteriaFields` | list of field display names or IDs | `["Acceptance Criteria"]` | Enforced | Jira fields that hold Acceptance Criteria. Display names are matched without regard to case; IDs look like `customfield_12345` (find yours in Jira's custom field settings). If none has a value, the "Acceptance Criteria" section of the description is used. |
 | `commentPrefixes` | object with `doubts`, `changeLog`, `verification`, `prCreated` | see the file | Enforced | Heading added to each kind of Jira comment, so they are easy to find. |
 
 ### 3.7 `workflow`
@@ -253,17 +253,17 @@ Personal overrides (environment variables such as `JIRA_TIMEOUT_MS` or `GIT_PROV
 
 ### 3.9 Rules the kit checks
 
-`python scripts/validate_config.py`, `Edit-SDLCEnvironment.ps1` and the Git MCP server (at start-up) all use the same checker (`mcp-servers/shared/config-validate.js`). It refuses the file when:
+`python scripts/validate_config.py` and `Edit-SDLCEnvironment.ps1` run the full checker (`mcp-servers/shared/config-validate.js`). The Git MCP server checks the branch and environment rules each time a tool runs, and refuses to act while they are broken. The full checker refuses the file when:
 
 - a required section is missing (`version`, `project`, `salesforce`, `git`, `jira`, `workflow`), `branches.createFeatureBranchesFrom` is missing, there is no environment, `salesforce.sourcePaths` is empty, or `project.mode` is not `brownfield`/`greenfield`;
 - two environments share a `name` or a `branch`;
 - `featurePullRequestTarget` does not match an environment, or matches a `releaseBranch` environment;
-- `deployBeforePush` or `apexTestLevel` is set on an environment without `salesforceOrgAlias`;
+- `deployBeforePush: true` or `apexTestLevel` is set on an environment without `salesforceOrgAlias`;
 - an `apexTestLevel` or `defaultApexTestLevel` is not one of the four values;
 - an environment uses an alias from `salesforce.protectedOrgAliases`;
 - the first environment uses `releaseBranch` without `cherryPickCommitsFrom`;
 - a `releaseBranchName` does not start with a fixed folder, or two release environments have overlapping fixed starts;
-- `minimumCodeCoverage` is not 0–100, or `failOnSeverity` is not 1–5;
+- `minimumCodeCoverage` is not a whole number 0–100, or `failOnSeverity` is not 1–5;
 - old and new setting names are mixed in one file ([6](#6-upgrading-an-old-settings-file)).
 
 It **warns** (but accepts the file) when old setting names are used.
@@ -492,16 +492,19 @@ When an environment has a `salesforceOrgAlias`, `deployBeforePush` is `true` unl
 pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch main -Deploy -TestClasses "AccountServiceTest"
 ```
 
-- Every folder in `salesforce.sourcePaths` is deployed, and a **fingerprint** of those folders is recorded. Any later edit means you must deploy again.
+- Every folder in `salesforce.sourcePaths` is deployed **from your computer** (not only the changed files), and a **fingerprint** of those folders is recorded. Any later edit means you must deploy again. In a shared sandbox, pull the latest base branch first and agree on deploy timing, so you don't overwrite a teammate's work.
+- Always pass the story's test classes with `-TestClasses`. Without them, `RunSpecifiedTests` falls back to `RunLocalTests` and runs every test in the org.
 - Push and PR also need the branch checked out with **no uncommitted changes** in `sourcePaths`, so exactly what was deployed is what gets pushed.
+- Only one deploy is remembered at a time. If feature PRs go to more than one `pullRequest` environment, deploy to `featurePullRequestTarget`, commit and push, then deploy to the next environment and open its PR.
 - Set `"deployBeforePush": false` (helper: `-Update -Name main -DeployBeforePush false`) to only validate (dry-run) for that environment.
+- The kit does not deploy after a PR is merged. Add PR validation and post-merge deploy jobs to your own CI.
 
 All verify options:
 
 | Option | Meaning |
 |--------|---------|
 | `-TargetBranch <environment>` | Which environment (name or branch). Default: `branches.featurePullRequestTarget`. |
-| `-Deploy` | Real deploy to the environment's sandbox, and record it. Cannot be combined with `-TargetOrgAlias` or `-SourceDir`. |
+| `-Deploy` | Real deploy to the environment's sandbox, and record it. `-TargetOrgAlias`, if given, must be the environment's own org; `-SourceDir` is not allowed. |
 | `-TestClasses "A,B"` | Test classes for `RunSpecifiedTests`. |
 | `-TargetOrgAlias <alias>` | Dry-run against a different org (never a protected one). |
 | `-SourceDir <path>` | Dry-run one folder instead of the first source path. |

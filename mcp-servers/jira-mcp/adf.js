@@ -133,14 +133,25 @@ function textToAdf(text) {
   return { type: 'doc', version: 1, content };
 }
 
-function extractAcceptanceCriteria(descriptionText, fields, configuredFields = []) {
+/**
+ * Configured entries may be field IDs (customfield_12345) or display names ("Acceptance Criteria").
+ * `names` is Jira's id -> display-name map from `?expand=names`.
+ */
+function extractAcceptanceCriteria(descriptionText, fields, configuredFields = [], names = {}) {
   const found = [];
+  const seen = new Set();
+  const nameToId = new Map(
+    Object.entries(names || {}).map(([id, name]) => [String(name).trim().toLowerCase(), id])
+  );
 
-  for (const key of configuredFields) {
+  for (const entry of configuredFields) {
+    const key = entry in (fields || {}) ? entry : nameToId.get(String(entry).trim().toLowerCase());
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     if (key in (fields || {}) && fields[key] !== null && fields[key] !== undefined) {
       const val = fields[key];
       const text = typeof val === 'object' ? adfToText(val) : String(val);
-      if (text.trim()) found.push({ source: key, text: text.trim() });
+      if (text.trim()) found.push({ source: entry === key ? key : `${entry} (${key})`, text: text.trim() });
     }
   }
 

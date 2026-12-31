@@ -40,7 +40,7 @@ Present `templates/verification-summary.md` showing:
 STOP and ask one clear question (constitution principles 3 and 8), for example: **"Changes OK, and may I deploy to `<org>`, commit these N files (listed above) with message `<message>`, push and open the PR to `<target>`? (Yes / No + feedback)"**. If you only ask "Changes OK?", confirm the commit separately before committing.
 
 ## 4. Create PR (Step 17 — Only After Approval!)
-1. If the `branches.featurePullRequestTarget` environment has a `salesforceOrgAlias` (and `deployBeforePush` is not `false`), deploy first: `pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy`. Commit/push are refused until a successful deploy of the current source is recorded.
+1. If the `branches.featurePullRequestTarget` environment has a `salesforceOrgAlias` (and `deployBeforePush` is not `false`), deploy first: `pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy -TestClasses "ClassOneTest,ClassTwoTest"` (always pass the story's test classes; without them a `RunSpecifiedTests` environment falls back to `RunLocalTests`). Commit/push are refused until a successful deploy of the current source is recorded.
 2. Unless the developer already confirmed the commit at the gate, ask now; then stage **explicit** files only (`git_stage_and_commit` — message from `git.commitMessageTemplate`).
 3. Push branch (`git_push_branch`).
 4. Check for duplicate open PR (`git_list_pull_requests`).
@@ -50,7 +50,7 @@ STOP and ask one clear question (constitution principles 3 and 8), for example: 
    - **If the PR is not created** (`created: false`, for example no `GIT_TOKEN`): show the developer `openPrUrl` (opens the PR page with the title and description filled in where the host supports it) plus the full title and description in copy-ready blocks. Never hand over just a bare link.
 6. Post PR link back to JIRA (`jira_add_comment`, category `prCreated`). Leave Jira status transitions to the Developer.
 
-Release promotion to later stages (e.g. `qa` → `main`) uses the `/sdlc-release` flow, not this step.
+Release promotion to later environments (e.g. `qa` → `main`) uses the `/sdlc-release` flow, not this step.
 
 ## 5. Related Skills
 - `sf-security-audit-compliance`, `sf-secrets-and-env-hygiene`, `sf-apex-testing`, `sf-sdlc-workflow`, `sf-metadata-deploy-retrieve`.

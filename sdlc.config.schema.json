@@ -480,11 +480,11 @@
           "items": {
             "type": "string"
           },
-          "description": "Jira field names or ids that hold Acceptance Criteria (checked in order).",
+          "description": "Jira field display names or ids that hold Acceptance Criteria (checked in order). Display names are matched case-insensitively.",
           "examples": [
             [
               "Acceptance Criteria",
-              "customfield_10016"
+              "customfield_12345"
             ]
           ]
         },

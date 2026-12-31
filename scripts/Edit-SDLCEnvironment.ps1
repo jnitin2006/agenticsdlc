@@ -191,7 +191,8 @@ $cfg['environments'] = $envs
 $json = $cfg | ConvertTo-Json -Depth 20
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "sdlc.config.$([guid]::NewGuid().ToString('N')).json"
 try {
-    Set-Content -Path $tmp -Value $json -Encoding utf8NoBOM
+    # The check file must be written even under -WhatIf, or the preview can never validate.
+    Set-Content -Path $tmp -Value $json -Encoding utf8NoBOM -WhatIf:$false
     $check = & node $cli validate $tmp
     if ($LASTEXITCODE -ne 0) {
         $check | Where-Object { $_ -match '^ERROR' } | ForEach-Object { Write-Host ($_ -replace '^ERROR\s+\S+:\s*', 'Problem: ') -ForegroundColor Red }
@@ -203,8 +204,9 @@ try {
         Show-Environments
         Write-Host 'Next: review the change (git diff sdlc.config.json) and include it in your feature branch.' -ForegroundColor Cyan
     } else {
+        Write-Host "Preview only (nothing saved): $summary" -ForegroundColor Yellow
         Write-Host $json
     }
 } finally {
-    Remove-Item $tmp -ErrorAction SilentlyContinue
+    Remove-Item $tmp -ErrorAction SilentlyContinue -WhatIf:$false
 }
