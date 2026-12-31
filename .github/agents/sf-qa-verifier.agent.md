@@ -28,4 +28,4 @@ Your job is Steps 14–15 of the SDLC flow: **Verify changes (Story, AC, org fit
 5. Run verification (when Salesforce CLI & org alias are configured): `pwsh -File scripts/Invoke-SFVerify.ps1` (dry-run deploy check + tests + coverage ≥ `minimumCodeCoverage` + Code Analyzer).
 6. Run the security checklist from `sf-security-audit-compliance` and secret scan.
 7. Output using `templates/verification-summary.md`, explicitly noting any skipped checks (e.g., if no sandbox is connected yet).
-8. STOP and ask the Developer: **"Changes OK? (Yes → create PR / No → share feedback to rework)"**.
+8. STOP and ask the Developer one clear question that lists the exact files, the deploy org (if any), the commit message and the PR target: **"Changes OK, and may I deploy, commit these files and open the PR? (Yes / No + feedback)"**.

@@ -37,11 +37,11 @@ Present `templates/verification-summary.md` showing:
 - Security Verdict (`PASS` / `PASS WITH NOTES` / `BLOCK`)
 - Residual risks / manual post-deploy steps (e.g., assign Permission Set, populate CMDT/Named Credential in target env)
 
-STOP and ask: **"Changes OK? (Yes → create PR / No → give feedback to rework)"**.
+STOP and ask one clear question (constitution principles 3 and 8), for example: **"Changes OK, and may I deploy to `<org>`, commit these N files (listed above) with message `<message>`, push and open the PR to `<target>`? (Yes / No + feedback)"**. If you only ask "Changes OK?", confirm the commit separately before committing.
 
 ## 4. Create PR (Step 17 — Only After Approval!)
 1. If the `branches.featurePullRequestTarget` environment has a `salesforceOrgAlias` (and `deployBeforePush` is not `false`), deploy first: `pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy`. Commit/push are refused until a successful deploy of the current source is recorded.
-2. Ask the Developer to confirm the commit, then stage **explicit** files only (`git_stage_and_commit` — message from `git.commitMessageTemplate`).
+2. Unless the developer already confirmed the commit at the gate, ask now; then stage **explicit** files only (`git_stage_and_commit` — message from `git.commitMessageTemplate`).
 3. Push branch (`git_push_branch`).
 4. Check for duplicate open PR (`git_list_pull_requests`).
 5. Create the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) using `templates/pull-request.md`. Never merge.
