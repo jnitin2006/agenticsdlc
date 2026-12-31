@@ -73,7 +73,7 @@ flowchart TD
         A9["13. Log to JIRA\n(Changes vs story)"]
         A10["14. Verify changes\n(Story, AC, org fit, security)"]
         A11["15. Show summary\n(Prompt Developer)"]
-        A12["17. Create PR\n(To featureTarget stage +\nlink PR on JIRA)"]
+        A12["17. Create PR\n(To featurePullRequestTarget +\nlink PR on JIRA)"]
     end
 
     D1 --> A1 --> A2 --> Q1
@@ -98,7 +98,7 @@ flowchart TD
 | **5** | Agent | Fetches & pulls the exact branch named by the Developer | `git_pull_branch` | Never guesses branch name |
 | **6** | Agent | Reports pull result: HEAD before/after, updated commits, clean/dirty state, or conflicts | Pull report output | — |
 | **7** | **Developer** | **GATE 2 — Pull OK?** | — | **No** → Developer fixes pull issue & re-prompts (loops to **5**). **Yes** → Proceed. |
-| **8** | Agent | Previews & creates dynamic feature branch from `pipeline.baseBranch` | `git_resolve_branch_names`, `git_create_feature_branch` | Configured: `{branchType}/{jiraId}-{slug}` |
+| **8** | Agent | Previews & creates dynamic feature branch from `branches.createFeatureBranchesFrom` | `git_resolve_branch_names`, `git_create_feature_branch` | Configured: `{branchType}/{jiraId}-{slug}` |
 | **9** | Agent | Scans repo (and read-only org metadata if connected) for reusable assets | `scripts/Scan-SalesforceReuse.ps1`, `sf-org-reuse-discovery` | Checks Apex, Triggers, LWC, Aura, Flows, Objects, CMDT, Labels, PermSets, Named Credentials |
 | **10** | Agent | Proposes **Standard-First, Reuse-Before-New** plan (Standard / Configure / Reuse / Extend / Create New, file list, blast radius, security/access, tests, rollback) | [`templates/implementation-plan.md`](./templates/implementation-plan.md) | Applies `brownfield` or `greenfield` skill |
 | **11** | **Developer** | **GATE 3 — Plan OK?** | — | **No** → Developer requests plan changes (loops to **10**). **Yes** → Proceed to coding. |
@@ -107,7 +107,7 @@ flowchart TD
 | **14** | Agent | Verifies changes against Story, AC, org fit, diff scope, dry-run deploy, Apex tests/coverage, Code Analyzer, secret & security gate | `git_diff`, `scripts/Invoke-SFVerify.ps1`, `sf-security-audit-compliance` | Marks unavailable checks as `SKIPPED (reason)` — never fakes PASS |
 | **15** | Agent | Presents developer verification summary + AC traceability matrix + security verdict | [`templates/verification-summary.md`](./templates/verification-summary.md) | — |
 | **16** | **Developer** | **GATE 4 — Changes OK?** | — | **No** → Developer gives feedback; agent reworks (loops **12 → 13 → 14 → 15**). **Yes** → Proceed to PR. |
-| **17** | Agent | Deploys to the `featureTarget` stage org first when it requires one (`Invoke-SFVerify.ps1 -Deploy`); after you confirm the commit, stages explicit files (blocks secrets), commits, pushes the feature branch, opens the PR to `pipeline.featureTarget`, posts PR link to JIRA. *The git tools verify Gates 1–4 (and the recorded deploy) for this branch first.* | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Never merges. Release promotion to later stages: `/sdlc-release` ([Setup Guide F2](./docs/SETUP-GUIDE.md#f2-release-to-a-later-environment)) |
+| **17** | Agent | Deploys to the org of the `featurePullRequestTarget` environment first when it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy`); after you confirm the commit, stages explicit files (blocks secrets), commits, pushes the feature branch, opens the PR to `branches.featurePullRequestTarget`, posts PR link to JIRA. *The git tools verify Gates 1–4 (and the recorded deploy) for this branch first.* | `git_stage_and_commit`, `git_push_branch`, `git_list_pull_requests`, `git_create_pull_request`, `jira_add_comment` (`prCreated`), [`templates/pull-request.md`](./templates/pull-request.md) | Never merges. Release promotion to later environments: `/sdlc-release` ([Setup Guide F2](./docs/SETUP-GUIDE.md#f2-release-to-a-later-environment)) |
 
 > [!NOTE]
 > **Pause & Resume State Persistence:** Progress is saved locally in `.sdlc/state/current-story.json` (git-ignored, configured by `workflow.stateFilePath`). You can close VS Code at any gate and resume the next day without losing context.
@@ -123,10 +123,10 @@ flowchart TD
 
 Only your story's **delta** (explicit changed/added files and commits) is committed and pushed to your feature branch:
 
-1. **Clean branch base:** `git_create_feature_branch` refuses to run on a dirty working tree, fetches the latest `pipeline.baseBranch` (e.g., `main`), pulls `--ff-only`, and branches strictly from there — **never** carrying unrelated commits from another developer's branch pulled during Step 5.
+1. **Clean branch base:** `git_create_feature_branch` refuses to run on a dirty working tree, fetches the latest `branches.createFeatureBranchesFrom` (e.g., `main`), pulls `--ff-only`, and branches strictly from there — **never** carrying unrelated commits from another developer's branch pulled during Step 5.
 2. **Explicit file staging only:** `git_stage_and_commit` **never** runs `git add -A` or `git add .`. It requires an explicit array of repo-relative file paths, rejects globs (`*`, `?`, `[`), pathspec magic (`:`), absolute paths, `..` traversal and `.git/` internals, runs `git --literal-pathspecs add` so nothing is expanded, rejects any path matching the built-in secret baseline plus `git.blockedStagePatterns`, and blocks direct commits to protected branches.
-3. **Clean release diff:** release branches are cut from the stage branch and receive only the cherry-picks you approved — never ad-hoc commits.
-4. **Diff review before PR:** Step 14 inspects `git_diff` against `pipeline.baseBranch` to flag any stray/unrelated files before you approve Gate 4.
+3. **Clean release diff:** release branches are cut from the environment branch and receive only the cherry-picks you approved — never ad-hoc commits.
+4. **Diff review before PR:** Step 14 inspects `git_diff` against `branches.createFeatureBranchesFrom` to flag any stray/unrelated files before you approve Gate 4.
 
 > [!TIP]
 > For large shared Salesforce XML files (Layouts, FlexiPages, Permission Sets, Flows, Objects), Git tracks the whole file and displays only the changed lines as the diff. The `sf-brownfield-implementation` skill instructs the agent to keep XML edits minimal with zero unnecessary reformatting.
@@ -150,9 +150,9 @@ Full detail for every step is in the [Setup Guide](./docs/SETUP-GUIDE.md).
 | Flow | Branch | Created From | PR Target | Org deploy before commit/push |
 |------|--------|--------------|-----------|-------------------------------|
 | **Feature** (`/sdlc-start`) | `feature/CRM-123-add-account-rating` (Bug → `bugfix/...`, Task → `chore/...`) | `main` | `qa` | none (`qa` has no org) |
-| **Release** (`/sdlc-release`) | `release/qa-main-2025-06-01-0905` | `main` + approved cherry-picks from `qa` | `main` | `demo_sf_dev` (`requireDeploy`) |
+| **Release** (`/sdlc-release`) | `release/qa-main-2025-06-01-0905` | `main` + approved cherry-picks from `qa` | `main` | `demo_sf_dev` (`deployBeforePush`) |
 
-Branches, environments, cherry-pick sources and per-environment Apex test levels are all configured in the `pipeline` section of [`sdlc.config.json`](./sdlc.config.json). See [Setup Guide D3](./docs/SETUP-GUIDE.md#d3-pipeline) for every key and [Part E](./docs/SETUP-GUIDE.md#part-e--pipeline-recipes-add-delete-and-change-environments) for add/delete/change recipes.
+Branches, environments, sandboxes, cherry-pick sources and per-environment Apex test levels are all configured in the `branches` and `environments` sections of [`sdlc.config.json`](./sdlc.config.json). The [Settings Guide](./docs/CONFIG-GUIDE.md) explains every setting and has step-by-step recipes to add, change or remove an environment; [`scripts/Edit-SDLCEnvironment.ps1`](./scripts/Edit-SDLCEnvironment.ps1) makes those changes safely.
 
 ---
 
@@ -177,14 +177,14 @@ my-salesforce-project/
 │   ├── prompts/                   # 11 slash commands
 │   └── skills/                    # 59 Salesforce skills
 ├── mcp-servers/                   # Zero-dependency Node.js MCP servers (no Docker)
-│   ├── shared/                    # stdio runtime, config loader, HTTP client, host allow-list, gates, fingerprint
+│   ├── shared/                    # stdio runtime, config loader/checker, HTTP client, host allow-list, gates, fingerprint
 │   ├── jira-mcp/                  # 10 Jira tools
 │   └── git-mcp/                   # 15 Git/PR tools, pipeline, branch templates, safety, providers
 ├── config/presets/                # brownfield / greenfield starting configs (read only by the setup wizard)
 ├── templates/                     # 5 output templates (doubts, plan, change log, verification, PR)
-├── scripts/                       # Initialize, Test, Scan, Invoke-SFVerify (.ps1) + validate_config.py
+├── scripts/                       # Initialize, Edit-SDLCEnvironment, Test, Scan, Invoke-SFVerify (.ps1) + validate_config.py
 ├── tests/                         # node --test unit tests
-├── docs/                          # Setup, workflow, security, skills catalog
+├── docs/                          # Setup, settings, workflow, security, skills catalog
 ├── README.md
 │
 ├── .env                           # GIT-IGNORED — optional personal credentials
@@ -223,7 +223,7 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 
 | Tool | Purpose |
 |------|---------|
-| `git_get_config` | Active non-secret Git config, detected provider, templates and the normalized `pipeline` |
+| `git_get_config` | Active non-secret Git config, detected provider, templates and the resolved environments (with defaults filled in) |
 | `git_whoami` | Local Git identity, redacted remote URL, detected provider, `hasApiToken` |
 | `git_status` | Current branch, tracking header, clean/dirty state, changed/untracked files |
 | `git_list_branches` | Lists local and/or remote branches |
@@ -234,9 +234,9 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 | `git_log` | Recent commit history |
 | `git_stage_and_commit` | **Needs Gates 1–3** (and a matching `featureBranch`, plus a recorded deploy when the target stage requires one; refused on release branches). Stages **explicit, literal** file paths only (rejects globs, absolute/`..` paths, `.git/`, secret patterns & protected branches) and commits |
 | `git_push_branch` | **Needs Gates 1–4** (or the release gate on a release branch) and the recorded deploy when required. Pushes only the named feature branch via an explicit refspec (no force-push, blocks protected branches) |
-| `git_create_pull_request` | **Needs Gates 1–4** (or the release gate). Only pipeline stage branches are valid targets (feature → `featureTarget`, release branch → its stage); opens PR/MR (or returns manual payload if `GIT_TOKEN` is unset / generic host). Never merges |
-| `git_preview_release` | Read-only: proposed release branch name and candidate commits (in `cherryPickFrom`, not yet in `createFrom`), optionally filtered by Jira IDs |
-| `git_create_release_branch` | **Needs the release gate** with the exact approved commit list. Cuts the release branch from `createFrom` and cherry-picks (`-x`) in order; a conflict rolls everything back |
+| `git_create_pull_request` | **Needs Gates 1–4** (or the release gate). Only environment branches are valid targets (feature → `featurePullRequestTarget`, release branch → its environment); opens PR/MR (or returns manual payload if `GIT_TOKEN` is unset / generic host). Never merges |
+| `git_preview_release` | Read-only: proposed release branch name and candidate commits (in `cherryPickCommitsFrom`, not yet in `createReleaseBranchFrom`), optionally filtered by Jira IDs |
+| `git_create_release_branch` | **Needs the release gate** with the exact approved commit list. Cuts the release branch from `createReleaseBranchFrom` and cherry-picks (`-x`) in order; a conflict rolls everything back |
 | `git_list_pull_requests` | Lists PRs/MRs to check for duplicates or status |
 
 ### Server Modules (for maintainers)
@@ -244,11 +244,12 @@ Uses safe `execFile` (no shell interpolation → prevents command injection) for
 |------|----------------|
 | [`shared/mcp-server.js`](./mcp-servers/shared/mcp-server.js) | stdio JSON-RPC runtime, tool registry, secret redaction, JSONL audit log |
 | [`shared/config-loader.js`](./mcp-servers/shared/config-loader.js) | Reads `sdlc.config.json` and the project-root `.env` (never overrides variables already set) |
+| [`shared/config-model.js`](./mcp-servers/shared/config-model.js) · [`shared/config-validate.js`](./mcp-servers/shared/config-validate.js) · [`shared/config-cli.js`](./mcp-servers/shared/config-cli.js) | Translates old setting names to the new ones, the single settings checker, and its command line (`resolve`, `validate`, `upgrade`) used by the scripts |
 | [`shared/http-client.js`](./mcp-servers/shared/http-client.js) · [`shared/net-policy.js`](./mcp-servers/shared/net-policy.js) | HTTPS client (timeouts, 5 MB cap, safe redirects) and the host allow-list |
 | [`shared/gates.js`](./mcp-servers/shared/gates.js) | Approval-gate, release-gate and deploy-before-commit checks against the state file |
 | [`shared/source-fingerprint.js`](./mcp-servers/shared/source-fingerprint.js) | Checksum of `salesforce.sourcePaths` used to prove that what is pushed is what was deployed |
 | [`jira-mcp/adf.js`](./mcp-servers/jira-mcp/adf.js) | Jira REST helpers: Cloud v3 (ADF ↔ text) and Server/Data Center v2 |
-| [`git-mcp/pipeline.js`](./mcp-servers/git-mcp/pipeline.js) | Validates and normalizes `pipeline`, PR-target rules, release-branch naming and stage lookup |
+| [`git-mcp/pipeline.js`](./mcp-servers/git-mcp/pipeline.js) | Validates and normalizes `branches` + `environments`, PR-target rules, release-branch naming and environment lookup |
 | [`git-mcp/branch-template.js`](./mcp-servers/git-mcp/branch-template.js) | Feature-branch template rendering (`{branchType}`, `{jiraId}`, `{slug}`, …) and legacy promotion rules |
 | [`git-mcp/safety.js`](./mcp-servers/git-mcp/safety.js) | Non-removable protected-branch and blocked-file baselines, ref-name and path checks |
 | [`git-mcp/providers.js`](./mcp-servers/git-mcp/providers.js) | Remote-URL parsing and PR/MR adapters (GitHub, GitLab, Bitbucket Cloud/Server, Azure DevOps, generic) |
@@ -309,12 +310,13 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 
 | Script | Runtime | Usage |
 |--------|---------|-------|
-| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` from a [`config/presets/`](./config/presets) template (backs up the existing file); the presets are only read here, never by the agent. Also creates an optional `.env` and the `.sdlc/` folders. Builds the `pipeline` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`, `-TargetTestLevel`) and a release stage for the base branch (`-ReleaseOrgAlias`, `-ReleaseTestLevel`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
+| [`scripts/Initialize-SDLC.ps1`](./scripts/Initialize-SDLC.ps1) | PowerShell 7 | Interactive/parameterized setup wizard. Generates `sdlc.config.json` from a [`config/presets/`](./config/presets) template (backs up the existing file); the presets are only read here, never by the agent. Also creates an optional `.env` and the `.sdlc/` folders. Builds `branches` and `environments` from `-BaseBranch`, `-TargetPrBranch` (+ `-TargetOrgAlias`, `-TargetTestLevel`) and a release environment for the base branch (`-ReleaseOrgAlias`, `-ReleaseTestLevel`, `-ReleaseBranchTemplate`). Supports `-Mode`, `-ProjectName`, `-ApiVersion`, `-FeatureBranchTemplate`, `-GitProvider`, `-JiraDeploymentType`, `-JiraAuthType`, `-JiraBaseUrl`, `-JiraProjectKey`, `-CreateEnvFile`, `-Force`. |
+| [`scripts/Edit-SDLCEnvironment.ps1`](./scripts/Edit-SDLCEnvironment.ps1) | PowerShell 7.3+ | Lists, adds, updates or removes environments (branch + sandbox) and changes where feature PRs go, then validates before saving. `-List`, `-Add`, `-Update`, `-Remove`, `-SetFeaturePrTarget`, `-WhatIf`. See the [Settings Guide](./docs/CONFIG-GUIDE.md#4-recipes). |
 | [`scripts/Test-SDLCSetup.ps1`](./scripts/Test-SDLCSetup.ps1) | PowerShell 7 | Verifies runtimes, `sdlc.config.json`, `.vscode/mcp.json`, skills/agents/prompts counts, **live stdio JSON-RPC handshakes** against `jira-mcp` & `git-mcp`, and `.env` git-ignore safety. |
 | [`scripts/Scan-SalesforceReuse.ps1`](./scripts/Scan-SalesforceReuse.ps1) | PowerShell 7 | Scans `salesforce.sourcePaths` for Apex (with role & sharing mode), Triggers (with sObject), LWC, Aura, Flows, Objects, Custom Metadata, Labels, Permission Sets/Groups, Named Credentials. Supports `-OutputFormat markdown\|json` and `-OutFile`. |
-| [`scripts/Invoke-SFVerify.ps1`](./scripts/Invoke-SFVerify.ps1) | PowerShell 7 | **Blocks protected orgs** (`salesforce.protectedOrgAliases`). Uses the org of the pipeline stage given by `-TargetBranch` (default `featureTarget`; no org = dry-run SKIPPED). Runs `sf project deploy start --dry-run` + tests + optional `sf code-analyzer run`; `-Deploy` performs the real deploy and records it (with a source fingerprint) for the deploy-before-commit check. Supports `-TargetBranch`, `-TargetOrgAlias`, `-TestClasses`, `-SourceDir`, `-Deploy`, `-SkipCodeAnalyzer`, `-SkipDeployDryRun`. |
-| [`scripts/validate_config.py`](./scripts/validate_config.py) | Python 3.11–3.15+ | Zero-dependency validator for JSON syntax, `sdlc.config.json` semantics, all `SKILL.md` YAML frontmatter/folder names, and leaked secret patterns (test fixtures build fake tokens at runtime so this scan stays strict). |
-| [`tests/*.test.js`](./tests) | Node.js 20+ (`node --test`) | Zero-dependency unit tests for the host allow-list, redirect handling, staging/ref safety, `.env` scoping, redaction, gate enforcement, the pipeline/release/deploy checks and the audit log. Run: `node --test tests/*.test.js`. Also run by [`.github/workflows/ci.yml`](./.github/workflows/ci.yml). |
+| [`scripts/Invoke-SFVerify.ps1`](./scripts/Invoke-SFVerify.ps1) | PowerShell 7 | **Blocks protected orgs** (`salesforce.protectedOrgAliases`). Uses the org of the environment given by `-TargetBranch` (default `featurePullRequestTarget`; no org = dry-run SKIPPED). Runs `sf project deploy start --dry-run` + tests + `sf code-analyzer run` (fails at `failOnSeverity`; SKIPPED if not installed); `-Deploy` performs the real deploy and records it (with a source fingerprint) for the deploy-before-commit check. Supports `-TargetBranch`, `-TargetOrgAlias`, `-TestClasses`, `-SourceDir`, `-Deploy`, `-SkipCodeAnalyzer`, `-SkipDeployDryRun`. |
+| [`scripts/validate_config.py`](./scripts/validate_config.py) | Python 3.11–3.15+ | Zero-dependency validator for JSON syntax, `sdlc.config.json` and preset rules (via `mcp-servers/shared/config-cli.js`, the same checker the Git MCP server uses; needs Node), all `SKILL.md` YAML frontmatter/folder names, and leaked secret patterns (test fixtures build fake tokens at runtime so this scan stays strict). |
+| [`tests/*.test.js`](./tests) | Node.js 20+ (`node --test`) | Zero-dependency unit tests for the host allow-list, redirect handling, staging/ref safety, `.env` scoping, redaction, gate enforcement, the environment/release/deploy checks, the settings checker and old-name upgrade, and the audit log. Run: `node --test tests/*.test.js`. Also run by [`.github/workflows/ci.yml`](./.github/workflows/ci.yml). |
 
 ---
 
@@ -323,12 +325,12 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 | Control | Enforced By |
 |---------|-------------|
 | No direct deploys to `prod` / `production` | `Invoke-SFVerify.ps1` + `copilot-instructions.md` + `sf-cli-org-operations` |
-| No direct commits/pushes to protected branches | `git-mcp` (pipeline stage branches + `git.protectedBranches` **plus** a non-removable baseline in `safety.js`) |
+| No direct commits/pushes to protected branches | `git-mcp` (environment branches + `git.protectedBranches` **plus** a non-removable baseline in `safety.js`) |
 | No force-push | `git-mcp` (the push tool never force-pushes and uses an explicit refspec) |
 | No blind `git add -A` / secret file staging | `git-mcp` + `safety.js` (explicit literal file list, no globs/absolute/`..`/`.git`, non-removable secret-pattern baseline + `git.blockedStagePatterns`) |
 | Workflow gates can't be skipped by accident | `gates.js` — branch/commit/push/PR tools require recorded `approvedGates` for the current branch (`workflow.enforceGatesInTools`) |
-| PRs follow the pipeline; release branches hold only approved cherry-picks | `pipeline.js` + `git-mcp` (stage branches are the only PR targets; `releaseApproved` gate tied to the approved commit list) |
-| Deploy to the stage org before commit/push | `gates.js` `assertDeployment` + `Invoke-SFVerify.ps1 -Deploy` (deploy recorded with a source fingerprint; `requireDeploy`) |
+| PRs follow the environments; release branches hold only approved cherry-picks | `pipeline.js` + `git-mcp` (environment branches are the only PR targets; `releaseApproved` gate tied to the approved commit list) |
+| Deploy to the environment org before commit/push | `gates.js` `assertDeployment` + `Invoke-SFVerify.ps1 -Deploy` (deploy recorded with a source fingerprint; `deployBeforePush`) |
 | Tokens only go to known hosts | `net-policy.js` + `http-client.js` (default SaaS allow-list + `SDLC_ALLOWED_HOSTS`) |
 | No credential leak via redirects | `http-client.js` (auth headers stripped cross-origin; cross-origin POST, HTTPS→HTTP and non-allow-listed redirects refused; 5 MB response cap) |
 | Jira blast radius limited | `jira-mcp` (`jira.allowedProjectKeys`, JQL scoping, `jira.updatableFields`) |
@@ -346,7 +348,7 @@ To check discovery in VS Code, run **Chat: Open Customizations** and look for `A
 | Secret pattern hygiene check | `scripts/validate_config.py` + `.gitignore` |
 
 > [!IMPORTANT]
-> **Know the limits.** The gate checks read a state file the agent itself can write, so they stop accidental or out-of-order actions and make forgery explicit and auditable — they are **defense in depth, not a substitute** for CI, required reviewers and branch protection. `salesforce.minimumCodeCoverage` and `salesforce.codeAnalyzer.failOnSeverity` are **guidance** (reported by the verify script and agents, not blocking). Commit/PR templates and secure-coding policy are enforced by instructions, not code. See [Setup Guide G2](./docs/SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
+> **Know the limits.** The gate checks read a state file the agent itself can write, so they stop accidental or out-of-order actions and make forgery explicit and auditable — they are **defense in depth, not a substitute** for CI, required reviewers and branch protection. `salesforce.minimumCodeCoverage` is **guidance** (reported by the verify script and agents, not blocking); `salesforce.codeAnalyzer.failOnSeverity` fails the verify script when Code Analyzer is installed. Commit/PR templates and secure-coding policy are enforced by instructions, not code. See [Setup Guide G2](./docs/SETUP-GUIDE.md#g2-what-is-enforced-by-code-and-what-is-guidance).
 
 > [!CAUTION]
 > **If a token or secret is ever accidentally committed:** revoke and rotate it **immediately** (deleting it in a new commit does **not** remove it from Git history). See [Setup Guide G3](./docs/SETUP-GUIDE.md#g3-if-a-secret-leaks).
@@ -374,6 +376,7 @@ All 59 skills live in `.github/skills/<skill-name>/SKILL.md` and are loaded from
 ## 11. Documentation Index
 
 - [`docs/SETUP-GUIDE.md`](./docs/SETUP-GUIDE.md) — **Complete A–Z setup and configuration guide** (start here)
+- [`docs/CONFIG-GUIDE.md`](./docs/CONFIG-GUIDE.md) — Every `sdlc.config.json` setting explained, plus recipes to add, change or remove environments
 - [`docs/WORKFLOW-GUIDE.md`](./docs/WORKFLOW-GUIDE.md) — Day-to-day developer playbook
 - [`docs/SECURITY-AND-CREDENTIALS.md`](./docs/SECURITY-AND-CREDENTIALS.md) — SSO, secret hygiene and security architecture
 - [`docs/SKILLS-CATALOG.md`](./docs/SKILLS-CATALOG.md) — Grouped catalog of all 59 skills

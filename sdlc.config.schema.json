@@ -1,52 +1,208 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.local/salesforce-agentic-sdlc/sdlc.config.schema.json",
-  "title": "Salesforce Agentic SDLC Configuration",
-  "description": "Configuration for the VS Code + GitHub Copilot Salesforce Agentic SDLC (greenfield and brownfield).",
+  "title": "Salesforce Agentic SDLC configuration (version 3)",
+  "description": "Settings for the Salesforce Agentic SDLC. Hover any key for help. Full guide with examples: docs/CONFIG-GUIDE.md. Check your file with: python scripts/validate_config.py",
   "type": "object",
-  "required": ["version", "project", "salesforce", "git", "jira", "workflow"],
+  "required": [
+    "version",
+    "project",
+    "salesforce",
+    "git",
+    "jira",
+    "workflow"
+  ],
   "properties": {
-    "version": { "type": "string" },
+    "$schema": {
+      "type": "string",
+      "description": "Path to this schema; gives hover help and checks in VS Code."
+    },
+    "version": {
+      "type": "string",
+      "description": "Config format version. Use 3.0.0 for the branches + environments layout.",
+      "examples": [
+        "3.0.0"
+      ]
+    },
     "project": {
       "type": "object",
-      "required": ["name", "mode"],
+      "required": [
+        "name",
+        "mode"
+      ],
+      "description": "About this project.",
       "properties": {
-        "name": { "type": "string" },
-        "mode": { "type": "string", "enum": ["brownfield", "greenfield"], "description": "brownfield = existing org/codebase, reuse-first; greenfield = new org/codebase, architecture scaffolding." }
+        "name": {
+          "type": "string",
+          "description": "Display name of the project (used in messages only)."
+        },
+        "mode": {
+          "type": "string",
+          "description": "brownfield = existing org or codebase: reuse first, smallest safe change. greenfield = new org or codebase: set up clean structure and conventions.",
+          "enum": [
+            "brownfield",
+            "greenfield"
+          ]
+        }
       }
     },
-    "pipeline": {
+    "branches": {
       "type": "object",
-      "description": "Delivery pipeline: where feature branches start, which stage they PR into, and how changes are promoted to later stages. Replaces the legacy git.baseBranch / targetPrBranch / promotion* keys.",
-      "required": ["baseBranch", "stages"],
+      "additionalProperties": false,
+      "required": [
+        "createFeatureBranchesFrom"
+      ],
+      "description": "Where feature branches start, where their pull requests go, and how they are named.",
       "properties": {
-        "baseBranch": { "type": "string", "description": "Branch every feature branch is created from (e.g., main)." },
-        "featureBranchTemplate": { "type": "string", "description": "Feature branch name template. Tokens: {branchType}, {jiraId}, {jiraIdLower}, {projectKey}, {projectKeyLower}, {issueNumber}, {slug}, {issueType}, {fixVersion}, {release}, {env}, {user}, {gitUser}, {date}, {dateIso}, {time}, {year}, {month}, {day}." },
-        "lowercaseBranchNames": { "type": "boolean", "default": true },
-        "slugMaxLength": { "type": "integer", "minimum": 10, "maximum": 120, "default": 48 },
-        "branchTypeMap": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Optional Jira issueType -> {branchType} map (case-insensitive), with an optional \"default\" key. Without a map every issue type becomes 'feature'. Example: {\"Story\": \"feature\", \"Bug\": \"bugfix\", \"Task\": \"chore\", \"default\": \"feature\"}." },
-        "featureTarget": { "type": "string", "description": "Stage (name or branch) that feature-branch PRs target. Defaults to the first stage. Cannot be a release stage." },
-        "stages": {
-          "type": "array",
-          "minItems": 1,
-          "description": "Ordered promotion stages. Every stage branch is automatically protected (no direct commits/pushes) and is the only allowed PR target.",
-          "items": {
-            "type": "object",
-            "required": ["name", "branch"],
-            "properties": {
-              "name": { "type": "string" },
-              "branch": { "type": "string" },
-              "orgAlias": { "type": "string", "default": "", "description": "Salesforce CLI alias of the stage org. Empty = no org (verification runs static checks only). Must not be a protectedOrgAlias." },
-              "requireDeploy": { "type": "boolean", "description": "Changes headed for this stage must deploy successfully to orgAlias (scripts/Invoke-SFVerify.ps1 -Deploy) before commit/push. Defaults to true when orgAlias is set." },
-              "testLevel": { "type": "string", "enum": ["NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg"], "description": "Apex test level for deploys/dry-runs to this stage org (needs orgAlias). Defaults to salesforce.testLevel. The recorded deploy must have run at this level or stronger." },
-              "promoteVia": {
-                "type": "object",
-                "properties": {
-                  "type": { "type": "string", "enum": ["pr", "release"], "default": "pr", "description": "pr = feature branches PR directly into this stage; release = a release branch is cut from createFrom, approved commits are cherry-picked from cherryPickFrom, and only release branches may PR into this stage." },
-                  "createFrom": { "type": "string", "description": "Branch the release branch is created from (default: this stage branch)." },
-                  "cherryPickFrom": { "type": "string", "description": "Branch whose pending commits are cherry-picked (default: previous stage branch)." },
-                  "branchTemplate": { "type": "string", "default": "release/{targetBranch}-{date}-{time}", "description": "Release branch template; must start with a fixed folder prefix. Tokens: {source} (cherryPickFrom stage name), {sourceBranch}, {target}/{stage}, {targetBranch}, {orgAlias}, {date}, {dateIso}, {time} (HHMM UTC), {year}, {month}, {day}. The text before the first date/time token, with stage tokens filled in, must differ between release stages." }
+        "createFeatureBranchesFrom": {
+          "type": "string",
+          "description": "Branch every new feature branch is created from.",
+          "examples": [
+            "main"
+          ]
+        },
+        "featurePullRequestTarget": {
+          "type": "string",
+          "description": "Environment (name or branch) that feature-branch pull requests go to. Default: the first environment. Cannot be an environment whose promotion.method is releaseBranch.",
+          "examples": [
+            "qa"
+          ]
+        },
+        "lowercaseBranchNames": {
+          "type": "boolean",
+          "description": "Turn generated branch names (feature and release) into lower case. Default: true.",
+          "default": true
+        },
+        "featureBranchName": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "How feature branch names are built from the Jira issue.",
+          "properties": {
+            "pattern": {
+              "type": "string",
+              "description": "Name pattern. Tokens: {branchType} (from branchTypeByIssueType), {jiraId} (ABC-123), {jiraIdLower}, {projectKey}, {projectKeyLower}, {issueNumber}, {slug} (Jira summary made branch-safe), {issueType}, {fixVersion}, {release}, {env}, {user}, {gitUser}, {date}, {dateIso}, {time}, {year}, {month}, {day}.",
+              "default": "{branchType}/{jiraId}-{slug}",
+              "examples": [
+                "{branchType}/{jiraId}-{slug}",
+                "feature/{jiraId}"
+              ]
+            },
+            "branchTypeByIssueType": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "Jira issue type -> value of {branchType} (case-insensitive). The optional \"default\" key covers other types. Without this every issue becomes 'feature'.",
+              "examples": [
+                {
+                  "Story": "feature",
+                  "Bug": "bugfix",
+                  "Task": "chore",
+                  "default": "feature"
                 }
+              ]
+            },
+            "maxSlugLength": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 120,
+              "default": 48,
+              "description": "Maximum length of {slug} (the shortened Jira summary)."
+            }
+          }
+        }
+      }
+    },
+    "environments": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Your environments in promotion order (first = where feature PRs usually go). Each is a Git branch plus an optional Salesforce org. Add, remove or reorder entries here; see docs/CONFIG-GUIDE.md or run scripts/Edit-SDLCEnvironment.ps1.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "branch"
+        ],
+        "description": "One environment = one Git branch, plus (optionally) the Salesforce org that branch is deployed to. List environments in promotion order (e.g. qa -> uat -> main).",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Short label for this environment. Used in messages, in /sdlc-release and in branches.featurePullRequestTarget.",
+            "examples": [
+              "qa",
+              "uat",
+              "main"
+            ]
+          },
+          "branch": {
+            "type": "string",
+            "description": "Git branch for this environment. It is automatically protected: no direct commits or pushes, only pull requests.",
+            "examples": [
+              "qa",
+              "uat",
+              "main"
+            ]
+          },
+          "salesforceOrgAlias": {
+            "type": "string",
+            "description": "Salesforce CLI alias of the org (sandbox) for this environment, as shown by 'sf org list'. Leave out or empty when this branch has no org: verification then runs static checks only and nothing is deployed. Must not be in salesforce.protectedOrgAliases.",
+            "default": "",
+            "examples": [
+              "qa_sandbox",
+              "uat_sandbox"
+            ]
+          },
+          "deployBeforePush": {
+            "type": "boolean",
+            "description": "When true, changes headed for this environment must deploy successfully to salesforceOrgAlias (pwsh -File scripts/Invoke-SFVerify.ps1 -Deploy) before the tools allow commit/push. Default: true when salesforceOrgAlias is set, otherwise false. Set false to only dry-run."
+          },
+          "apexTestLevel": {
+            "type": "string",
+            "description": "Apex tests to run when deploying to this environment's org. Needs salesforceOrgAlias. Default: salesforce.defaultApexTestLevel. NoTestRun = no Apex tests (sandboxes only); RunSpecifiedTests = only the test classes you name (-TestClasses); RunLocalTests = all tests in your org except managed packages; RunAllTestsInOrg = every test, including managed packages.",
+            "enum": [
+              "NoTestRun",
+              "RunSpecifiedTests",
+              "RunLocalTests",
+              "RunAllTestsInOrg"
+            ]
+          },
+          "promotion": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "How changes reach this environment. Leave out for the default: feature branches open pull requests straight into it.",
+            "properties": {
+              "method": {
+                "type": "string",
+                "description": "pullRequest = feature branches open PRs into this branch (default). releaseBranch = a release branch is created, only the commits you approve are cherry-picked onto it, and only that release branch may open a PR here (use for later environments like main/prod).",
+                "enum": [
+                  "pullRequest",
+                  "releaseBranch"
+                ],
+                "default": "pullRequest"
+              },
+              "createReleaseBranchFrom": {
+                "type": "string",
+                "description": "releaseBranch only: branch the release branch is created from. Default: this environment's own branch.",
+                "examples": [
+                  "main"
+                ]
+              },
+              "cherryPickCommitsFrom": {
+                "type": "string",
+                "description": "releaseBranch only: branch whose new commits are offered for cherry-picking. Default: the previous environment's branch.",
+                "examples": [
+                  "qa",
+                  "uat"
+                ]
+              },
+              "releaseBranchName": {
+                "type": "string",
+                "description": "releaseBranch only: name pattern for release branches. Must start with a fixed folder such as 'release/'. Tokens: {source} (environment the commits come from), {sourceBranch}, {target} (this environment), {targetBranch}, {orgAlias}, {date} (YYYYMMDD), {dateIso} (YYYY-MM-DD), {time} (HHMM UTC), {year}, {month}, {day}. Each release environment needs its own fixed start, e.g. 'release/{source}-{target}-'.",
+                "default": "release/{targetBranch}-{date}-{time}",
+                "examples": [
+                  "release/{source}-{target}-{dateIso}-{time}"
+                ]
               }
             }
           }
@@ -55,75 +211,359 @@
     },
     "salesforce": {
       "type": "object",
-      "required": ["apiVersion", "sourcePaths"],
+      "required": [
+        "apiVersion",
+        "sourcePaths"
+      ],
+      "description": "Salesforce project settings.",
       "properties": {
-        "apiVersion": { "type": "string" },
-        "sourcePaths": { "type": "array", "items": { "type": "string" } },
-        "protectedOrgAliases": { "type": "array", "items": { "type": "string" }, "description": "Org aliases the tools and scripts must never deploy or verify against." },
-        "testLevel": { "type": "string", "enum": ["NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg"] },
-        "minimumCodeCoverage": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "apiVersion": {
+          "type": "string",
+          "description": "Salesforce API version for new metadata (match sfdx-project.json).",
+          "examples": [
+            "67.0"
+          ]
+        },
+        "sourcePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Folders with deployable Salesforce source. Used for deploys, scans and the deploy fingerprint.",
+          "examples": [
+            [
+              "force-app/main/default"
+            ]
+          ]
+        },
+        "protectedOrgAliases": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Org aliases the tools and scripts must NEVER deploy to or verify against (e.g. production). An environment may not use one of these.",
+          "default": [
+            "prod",
+            "production"
+          ]
+        },
+        "defaultApexTestLevel": {
+          "type": "string",
+          "description": "Apex tests to run when an environment does not set apexTestLevel. NoTestRun = no Apex tests (sandboxes only); RunSpecifiedTests = only the test classes you name (-TestClasses); RunLocalTests = all tests in your org except managed packages; RunAllTestsInOrg = every test, including managed packages.",
+          "enum": [
+            "NoTestRun",
+            "RunSpecifiedTests",
+            "RunLocalTests",
+            "RunAllTestsInOrg"
+          ],
+          "default": "RunLocalTests"
+        },
+        "minimumCodeCoverage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Minimum Apex code coverage (%) a change must reach before the changes gate."
+        },
         "codeAnalyzer": {
           "type": "object",
+          "description": "Salesforce Code Analyzer run by scripts/Invoke-SFVerify.ps1.",
           "properties": {
-            "enabled": { "type": "boolean" },
-            "failOnSeverity": { "type": "integer", "minimum": 1, "maximum": 5 }
+            "enabled": {
+              "type": "boolean",
+              "description": "Run Salesforce Code Analyzer during verification (skipped with a note when the plugin is not installed).",
+              "default": true
+            },
+            "failOnSeverity": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5,
+              "default": 2,
+              "description": "Verification fails when Code Analyzer finds an issue at this severity or worse: 1 = Critical, 2 = High, 3 = Moderate, 4 = Low, 5 = Info."
+            }
           }
         },
-        "targetOrgAlias": { "type": "string", "description": "LEGACY (used only when no pipeline is configured): org used by scripts/Invoke-SFVerify.ps1." }
+        "testLevel": {
+          "deprecated": true,
+          "description": "OLD NAME (version 2) - still works. New name: salesforce.defaultApexTestLevel.",
+          "type": "string",
+          "enum": [
+            "NoTestRun",
+            "RunSpecifiedTests",
+            "RunLocalTests",
+            "RunAllTestsInOrg"
+          ]
+        },
+        "targetOrgAlias": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD (no environments configured): org used by scripts/Invoke-SFVerify.ps1. Use environments[].salesforceOrgAlias instead."
+        }
       }
     },
     "git": {
       "type": "object",
+      "description": "Git hosting and message settings.",
       "properties": {
-        "provider": { "type": "string", "enum": ["auto", "github", "gitlab", "bitbucket", "bitbucket-server", "azure-devops", "generic"] },
-        "apiUrl": { "type": "string", "description": "Optional API base URL override for GitHub Enterprise, self-hosted GitLab, Bitbucket Server, or Azure DevOps." },
-        "remoteName": { "type": "string", "default": "origin" },
-        "commitMessageTemplate": { "type": "string" },
-        "prTitleTemplate": { "type": "string" },
-        "protectedBranches": { "type": "array", "items": { "type": "string" }, "description": "Optional extra protected branches. Added to the built-in baseline (master, main, production, prod, release) and all pipeline stage branches." },
-        "blockedStagePatterns": { "type": "array", "items": { "type": "string" }, "description": "Optional extra never-stage file patterns. Added to the built-in baseline (.env, *.pem, *.key, *.jks, *.p12, id_rsa*, secrets*.json, ...)." },
-        "azureDevOpsOrg": { "type": "string" },
-        "azureDevOpsProject": { "type": "string" },
-        "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 120000, "default": 30000 },
-        "baseBranch": { "type": "string", "description": "LEGACY (no pipeline): base branch for feature branches." },
-        "baseBranchTemplate": { "type": "string", "description": "LEGACY (no pipeline)." },
-        "targetPrBranch": { "type": "string", "description": "LEGACY (no pipeline): fallback PR target." },
-        "promotionBranchTemplate": { "type": "string", "description": "LEGACY (no pipeline)." },
-        "autoCreatePromotionBranch": { "type": "boolean", "description": "LEGACY (no pipeline)." },
-        "promotionBranchRules": { "type": "array", "description": "LEGACY (no pipeline)." },
-        "featureBranchTemplate": { "type": "string", "description": "LEGACY (no pipeline): use pipeline.featureBranchTemplate." },
-        "branchTypeMap": { "type": "object", "additionalProperties": { "type": "string" }, "description": "LEGACY (no pipeline): use pipeline.branchTypeMap." },
-        "lowercaseBranchNames": { "type": "boolean", "description": "LEGACY (no pipeline)." },
-        "slugMaxLength": { "type": "integer", "description": "LEGACY (no pipeline)." }
+        "provider": {
+          "type": "string",
+          "description": "Git host. auto = detect from the remote URL.",
+          "enum": [
+            "auto",
+            "github",
+            "gitlab",
+            "bitbucket",
+            "bitbucket-server",
+            "azure-devops",
+            "generic"
+          ],
+          "default": "auto"
+        },
+        "commitMessageTemplate": {
+          "type": "string",
+          "description": "Commit message pattern. Tokens: {jiraId}, {summary}.",
+          "default": "{jiraId}: {summary}"
+        },
+        "prTitleTemplate": {
+          "type": "string",
+          "description": "Pull request title pattern. Tokens: {jiraId}, {summary}.",
+          "default": "{jiraId}: {summary}"
+        },
+        "apiUrl": {
+          "type": "string",
+          "description": "ADVANCED: API base URL for self-hosted hosts (GitHub Enterprise, self-hosted GitLab, Bitbucket Server, Azure DevOps Server). Leave out for cloud hosts. The host must also be in SDLC_ALLOWED_HOSTS (.env)."
+        },
+        "remoteName": {
+          "type": "string",
+          "description": "ADVANCED: Git remote to push to and open PRs on.",
+          "default": "origin"
+        },
+        "protectedBranches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ADVANCED: extra branches nobody may commit or push to directly. Added to the built-in list (master, main, production, prod, release) and every environment branch."
+        },
+        "blockedStagePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "ADVANCED: extra file patterns that may never be committed. Added to the built-in list (.env, *.pem, *.key, *.jks, *.p12, id_rsa*, secrets*.json, ...)."
+        },
+        "azureDevOpsOrg": {
+          "type": "string",
+          "description": "ADVANCED (Azure DevOps): organization name, if it cannot be read from the remote URL. Env var AZURE_DEVOPS_ORG wins."
+        },
+        "azureDevOpsProject": {
+          "type": "string",
+          "description": "ADVANCED (Azure DevOps): project name, if it cannot be read from the remote URL. Env var AZURE_DEVOPS_PROJECT wins."
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000,
+          "default": 30000,
+          "description": "ADVANCED: timeout for Git host API calls, in milliseconds."
+        },
+        "baseBranch": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD (no environments configured). Use branches.createFeatureBranchesFrom."
+        },
+        "targetPrBranch": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD (no environments configured). Use branches.featurePullRequestTarget."
+        },
+        "baseBranchTemplate": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD (no environments configured)."
+        },
+        "promotionBranchTemplate": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD (no environments configured). Use environments[].promotion."
+        },
+        "autoCreatePromotionBranch": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "OLD (no environments configured)."
+        },
+        "promotionBranchRules": {
+          "type": "array",
+          "deprecated": true,
+          "description": "OLD (no environments configured)."
+        },
+        "featureBranchTemplate": {
+          "type": "string",
+          "deprecated": true,
+          "description": "OLD. Use branches.featureBranchName.pattern."
+        },
+        "branchTypeMap": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "deprecated": true,
+          "description": "OLD. Use branches.featureBranchName.branchTypeByIssueType."
+        },
+        "lowercaseBranchNames": {
+          "type": "boolean",
+          "deprecated": true,
+          "description": "OLD. Use branches.lowercaseBranchNames."
+        },
+        "slugMaxLength": {
+          "type": "integer",
+          "deprecated": true,
+          "description": "OLD. Use branches.featureBranchName.maxSlugLength."
+        }
       }
     },
     "jira": {
       "type": "object",
+      "description": "Jira connection and behaviour. Your email and API token never go here: use VS Code secret prompts, environment variables or the git-ignored .env file.",
       "properties": {
-        "deploymentType": { "type": "string", "enum": ["cloud", "server", "datacenter"] },
-        "baseUrl": { "type": "string" },
-        "authType": { "type": "string", "enum": ["auto", "basic", "bearer"] },
-        "projectKey": { "type": "string" },
-        "allowedProjectKeys": { "type": "array", "items": { "type": "string" }, "description": "Jira projects the tools may read/write. Empty = fall back to projectKey; if both are empty, any project is allowed." },
-        "updatableFields": { "type": "array", "items": { "type": "string" }, "default": ["summary", "description", "labels"], "description": "Fields jira_update_issue may change." },
-        "acceptanceCriteriaFields": { "type": "array", "items": { "type": "string" } },
-        "commentPrefixes": { "type": "object", "additionalProperties": { "type": "string" } },
-        "apiVersion": { "type": "string", "enum": ["auto", "2", "3"], "default": "auto" },
-        "timeoutMs": { "type": "integer", "minimum": 1000, "maximum": 120000, "default": 30000 },
-        "allowHttp": { "type": "boolean", "default": false }
+        "deploymentType": {
+          "type": "string",
+          "description": "cloud = *.atlassian.net; server / datacenter = self-hosted Jira.",
+          "enum": [
+            "cloud",
+            "server",
+            "datacenter"
+          ],
+          "default": "cloud"
+        },
+        "baseUrl": {
+          "type": "string",
+          "description": "Jira address, e.g. https://your-company.atlassian.net. Can be left empty and given via JIRA_BASE_URL instead."
+        },
+        "authType": {
+          "type": "string",
+          "description": "auto = basic (email + API token) for cloud, bearer (personal access token) for server/datacenter.",
+          "enum": [
+            "auto",
+            "basic",
+            "bearer"
+          ],
+          "default": "auto"
+        },
+        "projectKey": {
+          "type": "string",
+          "description": "Main Jira project key, e.g. ABC.",
+          "examples": [
+            "ABC"
+          ]
+        },
+        "allowedProjectKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Jira projects the tools may read or update. Empty = only projectKey; both empty = any project."
+        },
+        "updatableFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Jira fields the agent may change with jira_update_issue.",
+          "default": [
+            "summary",
+            "description",
+            "labels"
+          ]
+        },
+        "acceptanceCriteriaFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Jira field names or ids that hold Acceptance Criteria (checked in order).",
+          "examples": [
+            [
+              "Acceptance Criteria",
+              "customfield_10016"
+            ]
+          ]
+        },
+        "commentPrefixes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Heading added to each kind of Jira comment the agent posts: doubts, changeLog, verification, prCreated."
+        },
+        "apiVersion": {
+          "type": "string",
+          "description": "ADVANCED: Jira REST API version. auto = 3 for cloud, 2 for server/datacenter.",
+          "enum": [
+            "auto",
+            "2",
+            "3"
+          ],
+          "default": "auto"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 120000,
+          "default": 30000,
+          "description": "ADVANCED: timeout for Jira API calls, in milliseconds."
+        },
+        "allowHttp": {
+          "type": "boolean",
+          "description": "ADVANCED: allow plain http:// Jira addresses (unsafe; test servers only).",
+          "default": false
+        }
       }
     },
     "workflow": {
       "type": "object",
+      "description": "Human approval gates and where the agent keeps its state.",
       "properties": {
-        "requireNoOpenQuestionsBeforeBranching": { "type": "boolean" },
-        "requirePullConfirmation": { "type": "boolean" },
-        "requirePlanApprovalBeforeCoding": { "type": "boolean" },
-        "requireChangesApprovalBeforePr": { "type": "boolean" },
-        "enforceGatesInTools": { "type": "boolean", "default": true, "description": "When true, the git MCP tools refuse to branch/commit/push/open a PR (and create release branches) until the matching approvedGates are recorded in the state file." },
-        "stateFilePath": { "type": "string", "default": ".sdlc/state/current-story.json" },
-        "auditLogPath": { "type": "string", "default": ".sdlc/logs/audit.jsonl", "description": "Append-only JSONL audit log of every MCP tool call (must stay inside the project root; override location with SDLC_AUDIT_LOG)." }
+        "requireNoOpenQuestionsBeforeBranching": {
+          "type": "boolean",
+          "description": "Gate 1: all open questions on the story must be answered before a feature branch is created.",
+          "default": true
+        },
+        "requirePullConfirmation": {
+          "type": "boolean",
+          "description": "Gate 2: the developer confirms the branch pull went fine before work continues.",
+          "default": true
+        },
+        "requirePlanApprovalBeforeCoding": {
+          "type": "boolean",
+          "description": "Gate 3: the developer approves the plan before any code is written.",
+          "default": true
+        },
+        "requireChangesApprovalBeforePr": {
+          "type": "boolean",
+          "description": "Gate 4: the developer approves the verified changes before commit, push and PR.",
+          "default": true
+        },
+        "enforceGatesInTools": {
+          "type": "boolean",
+          "description": "When true, the Git tools refuse to branch, commit, push, create release branches or open PRs until the matching approvals are recorded. Keep true.",
+          "default": true
+        },
+        "stateFilePath": {
+          "type": "string",
+          "description": "ADVANCED: file (inside the repo) where approvals and deploy results for the current story are stored.",
+          "default": ".sdlc/state/current-story.json"
+        },
+        "auditLogPath": {
+          "type": "string",
+          "description": "ADVANCED: append-only log of every tool call (inside the repo; env var SDLC_AUDIT_LOG overrides).",
+          "default": ".sdlc/logs/audit.jsonl"
+        }
       }
+    },
+    "pipeline": {
+      "type": "object",
+      "deprecated": true,
+      "description": "OLD NAME (version 2) - still works. Replaced by 'branches' + 'environments'. Convert with: node mcp-servers/shared/config-cli.js upgrade --write sdlc.config.json"
     }
   }
 }

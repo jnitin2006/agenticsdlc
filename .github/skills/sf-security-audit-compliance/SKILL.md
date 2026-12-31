@@ -12,7 +12,7 @@ Run this gate during Step 14 (**Verify Changes**) or via `/sdlc-security-audit` 
 sf code-analyzer run --target force-app/main/default --view detail
 ```
 (Or scope strictly to changed files for fast feedback in `brownfield` repos!)
-Read `salesforce.codeAnalyzer.failOnSeverity` from `sdlc.config.json` (default `2` = High/Critical).
+Read `salesforce.codeAnalyzer.failOnSeverity` from `sdlc.config.json` (default `2` = High/Critical). `scripts/Invoke-SFVerify.ps1` runs the scan with this threshold and fails on findings at or above it; it reports the scan as SKIPPED when the plugin is not installed.
 
 ## 2. Manual Risk Review Checklist
 | Domain | Check | Blocker? |

@@ -1,15 +1,18 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    Runs standardized Salesforce verification for a pipeline stage: dry-run (or real) deploy, Apex tests, and Code Analyzer.
+    Runs standardized Salesforce verification for an environment: dry-run (or real) deploy, Apex tests, and Code Analyzer.
 .DESCRIPTION
-    The org is resolved from sdlc.config.json pipeline.stages (stage orgAlias) for -TargetBranch
-    (default: pipeline.featureTarget). A stage without an org runs static checks only.
-    The Apex test level is the stage testLevel, else salesforce.testLevel (legacy configs without a
-    pipeline use RunSpecifiedTests when -TestClasses are given).
-    -Deploy performs a REAL deployment to the stage org and, on success, records the deployed source
+    The org is resolved from sdlc.config.json environments[] (salesforceOrgAlias) for -TargetBranch
+    (environment name or branch; default: branches.featurePullRequestTarget). An environment without an
+    org runs static checks only.
+    The Apex test level is the environment apexTestLevel, else salesforce.defaultApexTestLevel (legacy
+    configs without environments use RunSpecifiedTests when -TestClasses are given).
+    -Deploy performs a REAL deployment to the environment org and, on success, records the deployed source
     fingerprint in the workflow state file; the git MCP tools require that record before commit/push
-    for stages with requireDeploy. Protected org aliases (salesforce.protectedOrgAliases) are always refused.
+    for environments with deployBeforePush. Protected org aliases (salesforce.protectedOrgAliases) are always refused.
+    Code Analyzer fails verification on findings at salesforce.codeAnalyzer.failOnSeverity or worse
+    (1 = Critical ... 5 = Info; default 2). Old (version 2) config key names are accepted.
 .EXAMPLE
     pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch qa
     pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch main -TestClasses "AccountServiceTest"
@@ -34,25 +37,29 @@ $configPath = Join-Path $repoRoot 'sdlc.config.json'
 if (-not (Test-Path $configPath)) {
     throw "Missing sdlc.config.json at $configPath"
 }
-$cfg = Get-Content $configPath -Raw | ConvertFrom-Json -AsHashtable
+# Read the config the same way the MCP servers do (old key names upgraded, defaults applied).
+$resolvedJson = & node (Join-Path $repoRoot 'mcp-servers/shared/config-cli.js') resolve $configPath
+if ($LASTEXITCODE -ne 0) { throw 'sdlc.config.json is invalid (see message above). Run: python scripts/validate_config.py' }
+$resolved = $resolvedJson | ConvertFrom-Json -AsHashtable
+$cfg = $resolved['config']
 $sf = $cfg['salesforce']
 
-# Resolve stage + org
+# Resolve environment + org
 $stage = $null
-$pipeline = $cfg['pipeline']
+$pipeline = $resolved['pipeline']
 if ($pipeline) {
-    $key = if ($TargetBranch) { $TargetBranch } elseif ($pipeline['featureTarget']) { $pipeline['featureTarget'] } else { $pipeline['stages'][0]['name'] }
+    $key = if ($TargetBranch) { $TargetBranch } else { $pipeline['featureTarget']['name'] }
     $stage = @($pipeline['stages']) | Where-Object { $_['name'] -eq $key -or $_['branch'] -eq $key } | Select-Object -First 1
     if (-not $stage) {
-        throw "'$key' is not a pipeline stage. Stages: $((@($pipeline['stages']) | ForEach-Object { $_['branch'] }) -join ', ')"
+        throw "'$key' is not an environment. Environments: $((@($pipeline['stages']) | ForEach-Object { "$($_['name']) ($($_['branch']))" }) -join ', ')"
     }
 } elseif ($TargetBranch) {
-    throw "-TargetBranch requires a 'pipeline' section in sdlc.config.json."
+    throw "-TargetBranch requires 'environments' in sdlc.config.json."
 }
 
 $stageOrg = if ($stage -and $stage['orgAlias']) { [string]$stage['orgAlias'] } else { '' }
 $org = if ($TargetOrgAlias) { $TargetOrgAlias } elseif ($stage) { $stageOrg } else { [string]$sf['targetOrgAlias'] }
-$stageLabel = if ($stage) { "stage=$($stage['name'])" } else { 'legacy config' }
+$stageLabel = if ($stage) { "environment=$($stage['name'])" } else { 'legacy config' }
 
 if ($org -and (@($sf['protectedOrgAliases']) -contains $org)) {
     throw "SAFETY BLOCK: Refusing to run verification/deploy commands against protected org alias '$org'."
@@ -61,8 +68,8 @@ if ($org -and (@($sf['protectedOrgAliases']) -contains $org)) {
 $sourcePaths = @($sf['sourcePaths'])
 $src = if ($SourceDir) { $SourceDir } else { $sourcePaths[0] }
 $minCov = [int]$sf['minimumCodeCoverage']
-# Same rule as the git MCP deploy check: stage testLevel, else salesforce.testLevel.
-$testLevel = if ($stage -and $stage['testLevel']) { [string]$stage['testLevel'] } else { [string]$sf['testLevel'] }
+# Same rule as the git MCP deploy check: environment apexTestLevel, else salesforce.defaultApexTestLevel.
+$testLevel = if ($stage -and $stage['testLevel']) { [string]$stage['testLevel'] } elseif ($sf['defaultApexTestLevel']) { [string]$sf['defaultApexTestLevel'] } else { '' }
 if (-not $stage -and $TestClasses.Count -gt 0) { $testLevel = 'RunSpecifiedTests' }
 if (-not $testLevel) { $testLevel = if ($TestClasses.Count -gt 0) { 'RunSpecifiedTests' } else { 'RunLocalTests' } }
 if ($TestClasses.Count -gt 0 -and $testLevel -ne 'RunSpecifiedTests') {
@@ -105,10 +112,10 @@ function Save-Deployment([hashtable]$Record) {
 
 # 1. Deploy (real, -Deploy) or dry-run validation
 if ($Deploy) {
-    if (-not $stage) { throw '-Deploy requires a pipeline stage (-TargetBranch).' }
-    if ($TargetOrgAlias -and $TargetOrgAlias -ne $stageOrg) { throw "-Deploy always uses the stage org ('$stageOrg'); do not override -TargetOrgAlias." }
+    if (-not $stage) { throw '-Deploy requires an environment (-TargetBranch).' }
+    if ($TargetOrgAlias -and $TargetOrgAlias -ne $stageOrg) { throw "-Deploy always uses the environment org ('$stageOrg'); do not override -TargetOrgAlias." }
     if ($SourceDir) { throw '-Deploy deploys all salesforce.sourcePaths; -SourceDir is not allowed.' }
-    if (-not $org) { throw "Stage '$($stage['name'])' has no orgAlias; nothing to deploy to." }
+    if (-not $org) { throw "Environment '$($stage['name'])' has no salesforceOrgAlias; nothing to deploy to." }
 
     $existing = @($sourcePaths | Where-Object { Test-Path (Join-Path $repoRoot $_) })
     if ($existing.Count -eq 0) { throw "No source directories found: $($sourcePaths -join ', ')" }
@@ -162,13 +169,20 @@ if ($Deploy) {
     }
 }
 
-# 2. Salesforce Code Analyzer (optional if plugin installed)
-if (-not $SkipCodeAnalyzer -and $sf['codeAnalyzer'] -and $sf['codeAnalyzer']['enabled']) {
+# 2. Salesforce Code Analyzer (skipped with a note when the plugin is not installed)
+$ca = $sf['codeAnalyzer']
+if (-not $SkipCodeAnalyzer -and $ca -and $ca['enabled']) {
+    $severity = if ($ca['failOnSeverity']) { [int]$ca['failOnSeverity'] } else { 2 }
     if (Test-Path (Join-Path $repoRoot $src)) {
-        Write-Host "`n[2/2] Running Salesforce Code Analyzer on $src ..." -ForegroundColor Cyan
-        & sf code-analyzer run --target $src --view table
+        & sf code-analyzer run --help *> $null
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "WARNING: Code Analyzer reported findings or is not installed. Review above output." -ForegroundColor Yellow
+            Write-Host "[2/2] [SKIPPED] Salesforce Code Analyzer is not installed (sf plugins install code-analyzer)." -ForegroundColor Yellow
+        } else {
+            Write-Host "`n[2/2] Running Salesforce Code Analyzer on $src (fails on severity $severity or worse) ..." -ForegroundColor Cyan
+            & sf code-analyzer run --target $src --view table --severity-threshold $severity
+            if ($LASTEXITCODE -ne 0) {
+                throw "Code Analyzer found issues at severity $severity or worse (salesforce.codeAnalyzer.failOnSeverity). Fix them before marking Changes OK."
+            }
         }
     } else {
         Write-Host "[2/2] [SKIPPED] Source directory not found: $src" -ForegroundColor Yellow

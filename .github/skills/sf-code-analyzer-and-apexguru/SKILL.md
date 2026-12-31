@@ -20,7 +20,7 @@ sf code-analyzer run --target force-app/main/default --severity-threshold 2
 # List available rules and engines
 sf code-analyzer rules --view table
 ```
-Check `salesforce.codeAnalyzer.failOnSeverity` in `sdlc.config.json` (default `2`).
+Check `salesforce.codeAnalyzer.failOnSeverity` in `sdlc.config.json` (default `2`); `scripts/Invoke-SFVerify.ps1` passes it as `--severity-threshold` and fails verification on findings at that severity or worse.
 
 ## 2. Custom Rules & Config (`code-analyzer.yml`)
 - Suppress false positives **narrowly** (inline `@SuppressWarnings` with JIRA/justification comment) — NEVER disable entire security categories globally!

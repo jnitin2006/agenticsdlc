@@ -36,15 +36,15 @@ Track state in `.sdlc/state/current-story.json` (or `workflow.stateFilePath` fro
 | 14 | Agent | Verify changes (Story, AC, org fit, tests, security gate) | Run `scripts/Invoke-SFVerify.ps1` when org is connected + `sf-security-audit-compliance` |
 | 15 | Agent | Show summary to Developer | Use `templates/verification-summary.md` |
 | 16 | **Decision** | **Changes OK?** | STOP for approval. If NO → apply feedback and loop to Step 12 → 13 → 14 → 15 |
-| 17 | Agent | Deploy to the `featureTarget` stage org if it requires one (`Invoke-SFVerify.ps1 -Deploy`), then — after the Developer confirms the commit — commit explicit files, push, and open the PR to `pipeline.featureTarget` (`git_create_pull_request`) | Use `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
+| 17 | Agent | Deploy to the org of the `featurePullRequestTarget` environment if it has `deployBeforePush` (`Invoke-SFVerify.ps1 -Deploy`), then — after the Developer confirms the commit — commit explicit files, push, and open the PR to `branches.featurePullRequestTarget` (`git_create_pull_request`) | Use `templates/pull-request.md`; comment PR link on JIRA (`prCreated`); never merge |
 
 ## Release Promotion (separate flow, `/sdlc-release`)
-For stages with `promoteVia.type = "release"` (e.g. `qa` → `main`):
-1. `git_preview_release` → show the proposed release branch and candidate commits (pending in `cherryPickFrom`, not yet in `createFrom`).
+For environments with `promotion.method = "releaseBranch"` (e.g. `qa` → `main`):
+1. `git_preview_release` → show the proposed release branch and candidate commits (pending in `cherryPickCommitsFrom`, not yet in `createReleaseBranchFrom`).
 2. **Decision — Release commits OK?** STOP. Only after explicit approval of the exact list, write `release: { stage, approvedCommits: [full SHAs] }` and `approvedGates.releaseApproved: true` to the state file.
 3. `git_create_release_branch` (cherry-picks only; on conflict it rolls back and reports).
-4. If the stage requires a deploy: `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <stage branch> -Deploy`; STOP on failure.
-5. `git_push_branch`, then `git_create_pull_request` to the stage branch. Never merge.
+4. If the environment has `deployBeforePush`: `pwsh -File scripts/Invoke-SFVerify.ps1 -TargetBranch <environment branch> -Deploy`; STOP on failure.
+5. `git_push_branch`, then `git_create_pull_request` to the environment branch. Never merge.
 
 ## Operating Rules
 - Never skip a Decision Gate or auto-approve on behalf of the developer.
